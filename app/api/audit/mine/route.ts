@@ -1,4 +1,4 @@
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db } from "@/db/client";
 import { auditLog, documents } from "@/db/schema";
@@ -18,7 +18,14 @@ export async function GET(req: NextRequest) {
       documentId: req.nextUrl.searchParams.get("documentId") ?? undefined,
     });
 
-    const conditions: SQL[] = [eq(documents.ownerId, user.id)];
+    const ownerOrOwnSession = or(
+      eq(documents.ownerId, user.id),
+      and(isNull(auditLog.documentId), eq(auditLog.actorId, user.id))
+    ) as SQL;
+
+    const conditions: SQL[] = [
+      filters.documentId ? eq(documents.ownerId, user.id) : ownerOrOwnSession,
+    ];
     if (filters.action) {
       conditions.push(eq(auditLog.action, filters.action));
     }
@@ -42,11 +49,34 @@ export async function GET(req: NextRequest) {
         createdAt: auditLog.createdAt,
       })
       .from(auditLog)
-      .innerJoin(documents, eq(auditLog.documentId, documents.id))
+      .leftJoin(documents, eq(auditLog.documentId, documents.id))
       .where(and(...conditions))
       .orderBy(desc(auditLog.seq))
       .limit(filters.limit)
       .offset(filters.offset);
+
+    const sessionEvents = filters.documentId
+      ? []
+      : await db
+          .select({
+            seq: auditLog.seq,
+            id: auditLog.id,
+            actorId: auditLog.actorId,
+            actorEmail: auditLog.actorEmail,
+            action: auditLog.action,
+            metadata: auditLog.metadata,
+            entryHash: auditLog.entryHash,
+            createdAt: auditLog.createdAt,
+          })
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.actorId, user.id),
+              inArray(auditLog.action, ["login", "logout"])
+            )
+          )
+          .orderBy(desc(auditLog.seq))
+          .limit(20);
 
     const expiredShares = filters.action
       ? []
@@ -59,6 +89,7 @@ export async function GET(req: NextRequest) {
     return jsonOk({
       entries,
       expiredShares,
+      sessionEvents,
       limit: filters.limit,
       offset: filters.offset,
     });

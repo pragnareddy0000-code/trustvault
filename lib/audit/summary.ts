@@ -77,7 +77,7 @@ export async function getAuditSummary(
       }>(sql`
         SELECT
           COUNT(*) FILTER (
-            WHERE a.action IN ('view', 'download', 'upload', 'share', 'revoke', 'login')
+            WHERE a.action IN ('view', 'download', 'upload', 'share', 'revoke', 'login', 'logout')
           ) AS allowed,
           COUNT(*) FILTER (WHERE a.action = 'access_denied') AS denied,
           COUNT(*) FILTER (WHERE a.action = 'view') AS view_cnt,
@@ -125,7 +125,7 @@ export async function getAuditSummary(
           SELECT
             date_trunc('day', a.created_at AT TIME ZONE 'UTC') AS day_utc,
             COUNT(*) FILTER (
-              WHERE a.action IN ('view', 'download', 'upload', 'share', 'revoke', 'login')
+              WHERE a.action IN ('view', 'download', 'upload', 'share', 'revoke', 'login', 'logout')
             ) AS allowed,
             COUNT(*) FILTER (WHERE a.action = 'access_denied') AS denied
           FROM audit_log a

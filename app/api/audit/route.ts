@@ -1,4 +1,4 @@
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db } from "@/db/client";
 import { auditLog, documents } from "@/db/schema";
@@ -52,6 +52,24 @@ export async function GET(req: NextRequest) {
       .limit(filters.limit)
       .offset(filters.offset);
 
+    const sessionEvents = filters.documentId
+      ? []
+      : await db
+          .select({
+            seq: auditLog.seq,
+            id: auditLog.id,
+            actorId: auditLog.actorId,
+            actorEmail: auditLog.actorEmail,
+            action: auditLog.action,
+            metadata: auditLog.metadata,
+            entryHash: auditLog.entryHash,
+            createdAt: auditLog.createdAt,
+          })
+          .from(auditLog)
+          .where(inArray(auditLog.action, ["login", "logout"]))
+          .orderBy(desc(auditLog.seq))
+          .limit(50);
+
     const expiredShares = filters.action
       ? []
       : await fetchExpiredSharesForAudit({
@@ -62,6 +80,7 @@ export async function GET(req: NextRequest) {
     return jsonOk({
       entries,
       expiredShares,
+      sessionEvents,
       limit: filters.limit,
       offset: filters.offset,
     });

@@ -1,5 +1,6 @@
 export const AUDIT_ACTIONS = [
   "login",
+  "logout",
   "login_failed",
   "upload",
   "view",

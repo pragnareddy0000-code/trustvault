@@ -31,6 +31,7 @@ export const auditFilterQuerySchema = paginationQuerySchema.extend({
   action: z
     .enum([
       "login",
+      "logout",
       "login_failed",
       "upload",
       "view",

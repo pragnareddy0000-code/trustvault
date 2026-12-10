@@ -43,12 +43,14 @@ function escapeCsvCell(value: string): string {
 
 export function AuditTrailView({
   isAdmin,
+  currentUserEmail,
   ownedDocs,
   initialDocumentId,
   initialTab = "authorized",
   initialRange = "30d",
 }: {
   isAdmin: boolean;
+  currentUserEmail?: string;
   ownedDocs: OwnedDocOption[];
   initialDocumentId?: string;
   initialTab?: AuditDashboardTab;
@@ -502,6 +504,8 @@ export function AuditTrailView({
         endpoint={endpoint}
         documentId={selectedDocId || undefined}
         enableRealtime
+        isAdmin={isAdmin}
+        currentUserEmail={currentUserEmail}
         activeTab={activeTab}
         brokenSeq={
           verifyResult && !verifyResult.ok ? verifyResult.brokenSeq : null

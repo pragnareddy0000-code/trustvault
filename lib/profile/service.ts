@@ -271,6 +271,8 @@ function summarizeSafeActivity(
       return "Access denied";
     case "login":
       return "Signed in";
+    case "logout":
+      return "Signed out";
     case "login_failed":
       return "Failed sign-in attempt";
     case "password_changed":

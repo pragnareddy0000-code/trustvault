@@ -41,6 +41,7 @@ export default async function AuditPage({
   return (
     <AuditTrailView
       isAdmin={isAdmin}
+      currentUserEmail={user.email}
       ownedDocs={ownedDocs}
       initialDocumentId={initialDocumentId}
       initialTab={parsedTab.success ? parsedTab.data : "authorized"}

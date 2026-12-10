@@ -1,11 +1,26 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { recordAuditEvent } from "@/lib/audit/record";
 import { requireUser } from "@/lib/auth/current-user";
 import { auth } from "@/lib/auth/server";
 import { ForbiddenError } from "@/lib/authz/errors";
 
 async function signOutAction() {
   "use server";
+  try {
+    const user = await requireUser();
+    await recordAuditEvent({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: "logout",
+      metadata: {
+        ...(user.sessionId ? { sessionId: user.sessionId } : {}),
+        source: "dashboard_signout",
+      },
+    });
+  } catch (err) {
+    console.error("[TrustVault] Failed to record logout audit event:", err);
+  }
   await auth.signOut();
   redirect("/auth/sign-in");
 }

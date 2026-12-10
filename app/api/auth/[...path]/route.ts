@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth/server";
 import { recordAuditEvent } from "@/lib/audit/record";
-import { syncProfileAndAuditLogin } from "@/lib/auth/current-user";
+import { requireUser, syncProfileAndAuditLogin } from "@/lib/auth/current-user";
 
 type HandlerContext = { params: Promise<{ path: string[] }> };
 
@@ -81,10 +81,46 @@ export async function GET(req: NextRequest, ctx: HandlerContext) {
 
 export async function POST(req: NextRequest, ctx: HandlerContext) {
   const { path = [] } = await ctx.params;
+  const joined = path.join("/").toLowerCase();
+  const isSignOut = joined.includes("sign-out") || joined.includes("signout");
+
+  let signOutActor: {
+    id: string;
+    email: string;
+    sessionId: string | null;
+  } | null = null;
+  if (isSignOut) {
+    try {
+      const user = await requireUser();
+      signOutActor = {
+        id: user.id,
+        email: user.email,
+        sessionId: user.sessionId,
+      };
+    } catch {
+      // Ignore unauthenticated or already-expired sign-out requests
+    }
+  }
+
   const reqForAudit = req.clone() as NextRequest;
   const handlers = auth.handler();
   const res = await handlers.POST(req, ctx);
-  await auditAuthResponse(reqForAudit, res, path);
+
+  if (isSignOut && res.ok && signOutActor) {
+    await recordAuditEvent({
+      actorId: signOutActor.id,
+      actorEmail: signOutActor.email,
+      action: "logout",
+      metadata: {
+        ...(signOutActor.sessionId ? { sessionId: signOutActor.sessionId } : {}),
+        source: "auth_api_signout",
+      },
+    }).catch((err) => {
+      console.error("[TrustVault] Failed to record logout audit event:", err);
+    });
+  } else {
+    await auditAuthResponse(reqForAudit, res, path);
+  }
   return res;
 }
 

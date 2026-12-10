@@ -35,7 +35,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const reduced = useReducedMotion();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const displayName = userName?.trim() || userEmail;
