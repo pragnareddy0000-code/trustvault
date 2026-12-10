@@ -1,0 +1,117 @@
+import { Pool, type PoolClient } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "./schema";
+
+const globalForDb = globalThis as unknown as {
+  trustvaultPool?: Pool;
+};
+
+export function normalizePgConnectionString(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const sslMode = parsed.searchParams.get("sslmode");
+    const hasLibpqCompat = parsed.searchParams.has("uselibpqcompat");
+    if (
+      !hasLibpqCompat &&
+      (sslMode === "require" || sslMode === "prefer" || sslMode === "verify-ca")
+    ) {
+      parsed.searchParams.set("sslmode", "verify-full");
+      return parsed.toString();
+    }
+  } catch {
+    // Return raw URL if non-standard connection string format
+  }
+  return rawUrl;
+}
+
+function createPool(): Pool {
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) {
+    throw new Error("DATABASE_URL environment variable is not set");
+  }
+
+  const connectionString = normalizePgConnectionString(rawUrl);
+
+  return new Pool({
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    ssl: connectionString.includes("localhost")
+      ? undefined
+      : { rejectUnauthorized: true },
+  });
+}
+
+export function getPool(): Pool {
+  if (!globalForDb.trustvaultPool) {
+    globalForDb.trustvaultPool = createPool();
+  }
+  return globalForDb.trustvaultPool;
+}
+
+export const db = new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
+  get(_target, prop, receiver) {
+    const instance = drizzle(getPool(), { schema });
+    return Reflect.get(instance, prop, receiver);
+  },
+});
+
+export type DbClient = ReturnType<typeof drizzle<typeof schema>>;
+export type DbTransaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
+
+interface PgLikeError {
+  code?: string;
+  message?: string;
+  detail?: string;
+  hint?: string;
+  constraint?: string;
+  table?: string;
+  column?: string;
+}
+
+export function extractDbErrorDetails(err: unknown): PgLikeError | null {
+  if (!err || typeof err !== "object") return null;
+  const record = err as { cause?: unknown; code?: unknown; message?: unknown };
+  const target =
+    record.cause && typeof record.cause === "object"
+      ? (record.cause as PgLikeError)
+      : (record as PgLikeError);
+  if (typeof target.code === "string" || typeof target.detail === "string") {
+    return target;
+  }
+  return null;
+}
+
+export async function withTransaction<T>(
+  fn: (tx: DbTransaction, client?: PoolClient) => Promise<T>
+): Promise<T> {
+  const instance = drizzle(getPool(), { schema });
+  try {
+    return await instance.transaction(async (tx) => fn(tx));
+  } catch (err) {
+    const pgErr = extractDbErrorDetails(err);
+    if (pgErr) {
+      console.error("[TrustVault] Database error:", {
+        code: pgErr.code,
+        message: pgErr.message,
+        detail: pgErr.detail,
+        hint: pgErr.hint,
+        table: pgErr.table,
+        column: pgErr.column,
+        constraint: pgErr.constraint,
+      });
+      const baseMsg = err instanceof Error ? err.message : "Database error";
+      const pgDetail = [pgErr.code, pgErr.message, pgErr.detail]
+        .filter(Boolean)
+        .join(" — ");
+      if (pgDetail && !baseMsg.includes(pgDetail)) {
+        throw new Error(`${baseMsg}\nPostgres error: ${pgDetail}`, {
+          cause: err,
+        });
+      }
+    }
+    throw err;
+  }
+}
+
