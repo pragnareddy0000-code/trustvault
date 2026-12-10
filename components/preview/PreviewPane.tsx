@@ -765,7 +765,7 @@ export default function PreviewPane({
 
   if (!hasStoredObject) {
     return (
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-xs text-amber-200">
+      <div className="dash-panel border-[var(--accent-amber)]/35 bg-[var(--accent-amber)]/10 p-5 text-xs text-[var(--accent-amber)]">
         This record was migrated from an earlier database table and does not
         have a file stored in Neon Object Storage. Upload a new copy under{" "}
         <strong>My Documents</strong> to preview or download it.
@@ -775,12 +775,12 @@ export default function PreviewPane({
 
   if (isNativeInline) {
     return (
-      <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-        <div className="border-b border-slate-800 px-4 py-2 text-xs text-slate-400">
+      <div className="dash-panel overflow-hidden">
+        <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-panel-elevated)]/60 px-4 py-2.5 text-xs text-[var(--text-secondary)]">
           Inline Preview (streamed through TrustVault server)
         </div>
         {mimeType.startsWith("image/") ? (
-          <div className="flex justify-center bg-slate-950 p-4">
+          <div className="flex justify-center bg-[#F1F5F9] p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={`/api/documents/${documentId}/view`}
@@ -809,9 +809,11 @@ export default function PreviewPane({
 
   if (!isOfficeClient) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-300">
-        <div className="font-medium text-white">Preview not available</div>
-        <p className="mt-1 text-xs text-slate-400">
+      <div className="dash-panel p-6 text-sm text-[var(--text-secondary)]">
+        <div className="font-medium text-[var(--text-primary)]">
+          Preview not available
+        </div>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Inline preview is not supported for <code>{mimeType}</code>.{" "}
           {canDownload
             ? "Use the Download button above to open this file locally."
@@ -832,9 +834,9 @@ export default function PreviewPane({
   );
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-2.5">
-        <div className="text-xs text-slate-400">
+    <div className="dash-panel overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-panel-elevated)]/60 px-4 py-2.5">
+        <div className="text-xs text-[var(--text-secondary)]">
           {isPptx
             ? `Presentation Preview (${slideDims.widthPx}×${slideDims.heightPx}px)`
             : "Spreadsheet Preview (rendered locally in browser)"}
@@ -845,11 +847,7 @@ export default function PreviewPane({
             <button
               type="button"
               onClick={() => setFitWidth((prev) => !prev)}
-              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                fitWidth
-                  ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
-                  : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
-              }`}
+              className={fitWidth ? "dash-pill-teal text-xs" : "dash-pill text-xs"}
             >
               Fit width
             </button>
@@ -860,18 +858,18 @@ export default function PreviewPane({
                   type="button"
                   disabled={currentSlide <= 0}
                   onClick={handlePrevSlide}
-                  className="rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                  className="dash-pill text-xs"
                 >
                   Previous
                 </button>
-                <span className="text-xs text-slate-400">
+                <span className="tabular-nums text-xs text-[var(--text-secondary)]">
                   Slide {currentSlide + 1} / {totalSlides}
                 </span>
                 <button
                   type="button"
                   disabled={currentSlide >= totalSlides - 1}
                   onClick={handleNextSlide}
-                  className="rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                  className="dash-pill text-xs"
                 >
                   Next
                 </button>
@@ -887,23 +885,23 @@ export default function PreviewPane({
           isXlsx
             ? "h-[600px] overflow-hidden bg-white"
             : fitWidth
-              ? "overflow-hidden bg-slate-900"
-              : "overflow-auto bg-slate-900"
+              ? "overflow-hidden bg-[#E2E8F0]"
+              : "overflow-auto bg-[#E2E8F0]"
         }`}
         style={isPptx ? { height: `${scaledHeightPx}px` } : undefined}
       >
         {loading && (
           <div
             aria-label="Loading preview"
-            className="absolute inset-0 z-10 space-y-3 bg-slate-950 p-6"
+            className="absolute inset-0 z-10 space-y-3 bg-[var(--bg-panel)] p-6"
           >
-            <div className="h-6 w-1/3 animate-pulse rounded bg-slate-800" />
-            <div className="h-full max-h-[480px] w-full animate-pulse rounded-lg bg-slate-900" />
+            <div className="h-6 w-1/3 rounded bg-[var(--bg-panel-elevated)]" />
+            <div className="h-full max-h-[480px] w-full rounded-lg bg-[var(--bg-panel-elevated)]/60" />
           </div>
         )}
 
         {renderError && !loading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950 p-8 text-center text-sm text-red-300">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--bg-panel)] p-8 text-center text-sm text-[var(--accent-red)]">
             Could not render this file
           </div>
         )}

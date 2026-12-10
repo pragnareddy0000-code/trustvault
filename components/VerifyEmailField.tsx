@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 interface CheckEmailResponse {
   email: string;
   genuine: boolean;
+  reason?: string;
 }
 
 export function VerifyEmailField({
@@ -19,14 +19,15 @@ export function VerifyEmailField({
   onEmailChange?: (next: string) => void;
   showInboxLink?: boolean;
 }) {
-  const router = useRouter();
   const [internalEmail, setInternalEmail] = useState(defaultValue);
   const email = value !== undefined ? value : internalEmail;
   const [checking, setChecking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  async function handleVerifyClick() {
+  async function handleCheckClick() {
     setErrorMsg(null);
+    setStatusMsg(null);
     if (!email.trim()) {
       setErrorMsg("Enter an email address first.");
       return;
@@ -40,19 +41,19 @@ export function VerifyEmailField({
         body: JSON.stringify({ email }),
       });
       if (!res.ok) {
-        setErrorMsg("Could not verify email right now.");
+        setErrorMsg("Could not check email right now.");
         return;
       }
       const data = (await res.json()) as CheckEmailResponse;
       if (!data.genuine) {
-        setErrorMsg("This is a fake email ID.");
+        setErrorMsg(data.reason || "This is a fake email ID.");
         return;
       }
-      router.push(
-        `/auth/verify-email?email=${encodeURIComponent(data.email)}`
+      setStatusMsg(
+        "Email domain looks valid. Click Create account below to receive your verification code."
       );
     } catch {
-      setErrorMsg("Network error while verifying email.");
+      setErrorMsg("Network error while checking email.");
     } finally {
       setChecking(false);
     }
@@ -63,18 +64,18 @@ export function VerifyEmailField({
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor="email"
-          className="block text-xs font-medium text-slate-300"
+          className="block text-xs font-medium text-[var(--text-secondary)]"
         >
           Email
         </label>
         {showInboxLink && (
           <button
             type="button"
-            onClick={handleVerifyClick}
+            onClick={handleCheckClick}
             disabled={checking}
-            className="text-xs font-medium text-sky-400 hover:underline disabled:opacity-50"
+            className="text-xs font-medium text-[var(--accent-teal)] hover:underline disabled:opacity-50"
           >
-            {checking ? "Checking..." : "Verify email"}
+            {checking ? "Checking..." : "Check email"}
           </button>
         )}
       </div>
@@ -94,15 +95,24 @@ export function VerifyEmailField({
           if (errorMsg) {
             setErrorMsg(null);
           }
+          if (statusMsg) {
+            setStatusMsg(null);
+          }
         }}
         autoComplete="email"
         placeholder="you@example.com"
-        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+        className="dash-input mt-1"
       />
 
       {errorMsg && (
-        <p className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+        <p className="mt-2 rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
           {errorMsg}
+        </p>
+      )}
+
+      {statusMsg && (
+        <p className="mt-2 rounded-[10px] border border-[var(--accent-teal)]/40 bg-[var(--accent-teal-dim)] px-3 py-2 text-xs text-[var(--accent-teal)]">
+          {statusMsg}
         </p>
       )}
     </div>

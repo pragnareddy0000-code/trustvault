@@ -36,15 +36,11 @@ function NeonSharedPing({
   const { data, status } = useLiveQuery(sealedQuery, { refreshQuery });
 
   useEffect(() => {
-    if (status === "error") {
-      onError();
-    }
+    if (status === "error") onError();
   }, [status, onError]);
 
   useEffect(() => {
-    if (data) {
-      onChange();
-    }
+    if (data) onChange();
   }, [data, onChange]);
 
   return null;
@@ -61,13 +57,9 @@ function NeonSharedListener({ onChange }: { onChange: () => void }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ limit: 50 }),
     });
-    if (!res.ok) {
-      throw new Error("Failed to seal shared-with-me query");
-    }
+    if (!res.ok) throw new Error("Failed to seal shared-with-me query");
     const data = await res.json();
-    if (!data?.sealedQuery) {
-      throw new Error("Missing sealedQuery in response");
-    }
+    if (!data?.sealedQuery) throw new Error("Missing sealedQuery in response");
     return data.sealedQuery as SealedLiveQuery<LiveSharedRow>;
   }, []);
 
@@ -88,9 +80,7 @@ function NeonSharedListener({ onChange }: { onChange: () => void }) {
 
   const handleError = useCallback(() => setFailed(true), []);
 
-  if (failed || !sealedQuery) {
-    return null;
-  }
+  if (failed || !sealedQuery) return null;
 
   return (
     <NeonSharedPing
@@ -136,8 +126,6 @@ export default function SharedWithMePage() {
     ],
   });
 
-  // Realtime live queries cannot run SQL now(), so hide client-expired rows and
-  // schedule capped per-grant expiry timers that hide rows + confirm with server.
   useEffect(() => {
     const now = Date.now();
     const upcoming = docs
@@ -163,9 +151,7 @@ export default function SharedWithMePage() {
     }
 
     return () => {
-      for (const timer of timers) {
-        clearTimeout(timer);
-      }
+      for (const timer of timers) clearTimeout(timer);
     };
   }, [docs, fetchShared]);
 
@@ -182,8 +168,10 @@ export default function SharedWithMePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-white">Shared with me</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--accent-teal)]">
+            Shared with me
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Active grants only. Newly shared, expired, or revoked documents
             update live.
           </p>
@@ -194,7 +182,7 @@ export default function SharedWithMePage() {
       {realtimeConfigured && <NeonSharedListener onChange={fetchShared} />}
 
       {loading ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">
+        <div className="dash-panel p-6 text-sm text-[var(--text-secondary)]">
           Loading shared documents...
         </div>
       ) : (

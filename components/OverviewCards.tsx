@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { useLiveSync } from "@/components/RealtimeProvider";
 
 export function OverviewCards({
@@ -44,50 +45,55 @@ export function OverviewCards({
   });
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div
+      className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? "lg:grid-cols-3" : ""}`}
+    >
       <Link
         href="/dashboard/my-documents"
-        className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 transition hover:border-sky-500/40"
+        className="dash-panel p-6 transition hover:border-[var(--accent-teal)]/50"
       >
-        <div className="text-xs font-medium uppercase text-slate-400">
-          Owned Documents
+        <div className="text-xs font-medium text-[var(--text-secondary)]">
+          Owned documents
         </div>
-        <div className="mt-2 text-3xl font-bold text-white">
+        <div className="tabular-nums mt-2 text-3xl font-bold text-[var(--text-primary)]">
           {counts.ownedCount}
         </div>
-        <div className="mt-2 text-xs text-sky-400">
-          Upload, share, revoke &rarr;
+        <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-teal)]">
+          <span>Upload, share, revoke</span>
+          <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
         </div>
       </Link>
 
       <Link
         href="/dashboard/shared-with-me"
-        className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 transition hover:border-sky-500/40"
+        className="dash-panel p-6 transition hover:border-[var(--accent-teal)]/50"
       >
-        <div className="text-xs font-medium uppercase text-slate-400">
-          Shared With Me
+        <div className="text-xs font-medium text-[var(--text-secondary)]">
+          Shared with me
         </div>
-        <div className="mt-2 text-3xl font-bold text-white">
+        <div className="tabular-nums mt-2 text-3xl font-bold text-[var(--text-primary)]">
           {counts.sharedCount}
         </div>
-        <div className="mt-2 text-xs text-sky-400">
-          View or download granted files &rarr;
+        <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-teal)]">
+          <span>View or download granted files</span>
+          <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
         </div>
       </Link>
 
       {isAdmin && (
         <Link
           href="/dashboard/audit"
-          className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-6 transition hover:border-amber-400/60"
+          className="dash-panel p-6 transition hover:border-[var(--accent-teal)]/50"
         >
-          <div className="text-xs font-medium uppercase text-amber-300">
-            Global Audit Trail
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
+            Global audit log
           </div>
-          <div className="mt-2 text-lg font-semibold text-white">
-            Inspect &amp; Verify Chain
+          <div className="mt-2 text-lg font-semibold text-[var(--text-primary)]">
+            Inspect &amp; verify chain
           </div>
-          <div className="mt-2 text-xs text-amber-300">
-            Open admin audit log &rarr;
+          <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-teal)]">
+            <span>Open Audit Log Overview</span>
+            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
           </div>
         </Link>
       )}

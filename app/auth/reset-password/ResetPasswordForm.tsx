@@ -23,14 +23,16 @@ export function ResetPasswordForm({
   if (state.success) {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-xl">
-          <h1 className="text-2xl font-bold text-white">Password updated</h1>
-          <p className="mt-2 text-sm text-emerald-300">
+        <div className="dash-panel p-8">
+          <h1 className="text-2xl font-bold text-[var(--accent-teal)]">
+            Password updated
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
             Your TrustVault password has been reset successfully.
           </p>
           <Link
             href="/auth/sign-in"
-            className="mt-6 block w-full rounded-lg bg-sky-500 py-2.5 text-center text-sm font-semibold text-slate-950 transition hover:bg-sky-400"
+            className="dash-pill-teal mt-6 w-full py-2.5"
           >
             Sign in with new password
           </Link>
@@ -41,21 +43,20 @@ export function ResetPasswordForm({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold text-white">Choose a new password</h1>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="dash-panel p-8">
+        <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+          Choose a new password
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {initialToken
             ? "Enter a new password for your TrustVault account."
             : "Enter the reset code from your email and choose a new password."}
         </p>
 
         {initialError && (
-          <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          <div className="mt-4 rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
             The password reset link is invalid or has expired ({initialError}).{" "}
-            <Link
-              href="/auth/forgot-password"
-              className="underline hover:text-red-200"
-            >
+            <Link href="/auth/forgot-password" className="underline">
               Request a new link
             </Link>
             .
@@ -70,7 +71,7 @@ export function ResetPasswordForm({
               <div>
                 <label
                   htmlFor="email"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Email
                 </label>
@@ -82,14 +83,14 @@ export function ResetPasswordForm({
                   defaultValue={defaultEmail}
                   autoComplete="email"
                   placeholder="you@example.com"
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                  className="dash-input mt-1"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="otp"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Reset code (from your email)
                 </label>
@@ -101,7 +102,7 @@ export function ResetPasswordForm({
                   autoComplete="one-time-code"
                   required
                   placeholder="Paste the 6-digit code"
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm tracking-widest text-white placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                  className="dash-input mt-1 font-mono tracking-widest"
                 />
               </div>
             </>
@@ -110,7 +111,7 @@ export function ResetPasswordForm({
           <div>
             <label
               htmlFor="newPassword"
-              className="block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
             >
               New password (min 8 characters)
             </label>
@@ -121,14 +122,14 @@ export function ResetPasswordForm({
               minLength={8}
               required
               autoComplete="new-password"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              className="dash-input mt-1"
             />
           </div>
 
           <div>
             <label
               htmlFor="confirmPassword"
-              className="block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
             >
               Confirm new password
             </label>
@@ -139,12 +140,12 @@ export function ResetPasswordForm({
               minLength={8}
               required
               autoComplete="new-password"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              className="dash-input mt-1"
             />
           </div>
 
           {state.error && (
-            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <p className="rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
               {state.error}
             </p>
           )}
@@ -152,21 +153,24 @@ export function ResetPasswordForm({
           <button
             type="submit"
             disabled={isPending}
-            className="w-full rounded-lg bg-sky-500 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            className="dash-pill-teal w-full py-2.5"
           >
             {isPending ? "Updating password..." : "Update password"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-[var(--text-secondary)]">
           <Link
             href="/auth/forgot-password"
-            className="text-sky-400 hover:underline"
+            className="text-[var(--accent-teal)] hover:underline"
           >
             Request another reset code
           </Link>{" "}
-          •{" "}
-          <Link href="/auth/sign-in" className="text-sky-400 hover:underline">
+          ·{" "}
+          <Link
+            href="/auth/sign-in"
+            className="text-[var(--accent-teal)] hover:underline"
+          >
             Sign in
           </Link>
         </p>

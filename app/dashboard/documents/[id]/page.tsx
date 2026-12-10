@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { Download, ExternalLink, Trash2 } from "lucide-react";
 import { LiveBadge } from "@/components/LiveBadge";
 import {
   useBroadcastLiveEvent,
@@ -17,9 +18,9 @@ const PreviewPane = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-6">
-        <div className="h-6 w-1/3 animate-pulse rounded bg-slate-800" />
-        <div className="h-[480px] w-full animate-pulse rounded-lg bg-slate-900" />
+      <div className="dash-panel space-y-3 p-6">
+        <div className="h-6 w-1/3 rounded bg-[var(--bg-panel-elevated)]" />
+        <div className="h-[480px] w-full rounded-lg bg-[var(--bg-panel-elevated)]/60" />
       </div>
     ),
   }
@@ -79,7 +80,11 @@ export default function DocumentDetailPage() {
       const body = await res.json();
       if (!res.ok) {
         setDoc(null);
-        if (res.status === 404 && wasOpenRef.current && shareExpiresAtRef.current) {
+        if (
+          res.status === 404 &&
+          wasOpenRef.current &&
+          shareExpiresAtRef.current
+        ) {
           setErrorCode("SHARE_EXPIRED");
           setError("This share has expired");
         } else {
@@ -145,13 +150,13 @@ export default function DocumentDetailPage() {
 
   useLiveSync(
     (event) => {
-      if (event?.type === "share:revoked" && event.reason === "view_once_consumed") {
-        // Keep active view_once session open until refresh/navigation/close;
-        // owners/admins still update their share list live.
+      if (
+        event?.type === "share:revoked" &&
+        event.reason === "view_once_consumed"
+      ) {
         if (isActiveViewOnce) return;
       }
       if (!event && isActiveViewOnce) {
-        // Avoid background/focus polling closing an active first-time view_once preview
         return;
       }
       void loadDocument();
@@ -217,7 +222,7 @@ export default function DocumentDetailPage() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-sm text-slate-400">
+      <div className="dash-panel p-8 text-sm text-[var(--text-secondary)]">
         Loading document...
       </div>
     );
@@ -225,16 +230,15 @@ export default function DocumentDetailPage() {
 
   if (errorCode === "VIEW_ONCE_CONSUMED") {
     return (
-      <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-8 text-red-200">
-        <div className="text-lg font-semibold text-white">Access Denied</div>
-        <p className="mt-2 text-sm text-red-200">
+      <div className="dash-panel border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 p-8">
+        <div className="text-lg font-semibold text-[var(--text-primary)]">
+          Access Denied
+        </div>
+        <p className="mt-2 text-sm text-[var(--accent-red)]">
           You have already viewed this file and the file is closed.
         </p>
         <div className="mt-5">
-          <Link
-            href="/dashboard/shared-with-me"
-            className="inline-block rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-          >
+          <Link href="/dashboard/shared-with-me" className="dash-pill text-xs">
             Back to Shared with me
           </Link>
         </div>
@@ -244,19 +248,16 @@ export default function DocumentDetailPage() {
 
   if (errorCode === "SHARE_EXPIRED") {
     return (
-      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-8 text-amber-100">
-        <div className="text-lg font-semibold text-white">
+      <div className="dash-panel border-[var(--accent-amber)]/40 bg-[var(--accent-amber)]/10 p-8">
+        <div className="text-lg font-semibold text-[var(--text-primary)]">
           This share has expired
         </div>
-        <p className="mt-2 text-sm text-amber-200/90">
+        <p className="mt-2 text-sm text-[var(--accent-amber)]">
           Your temporary access to this document has ended and is no longer
           available.
         </p>
         <div className="mt-5">
-          <Link
-            href="/dashboard/shared-with-me"
-            className="inline-block rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-          >
+          <Link href="/dashboard/shared-with-me" className="dash-pill text-xs">
             Back to Shared with me
           </Link>
         </div>
@@ -266,7 +267,7 @@ export default function DocumentDetailPage() {
 
   if (error || !doc) {
     return (
-      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-8 text-sm text-red-300">
+      <div className="dash-panel border-[var(--accent-red)]/30 bg-[var(--accent-red)]/10 p-8 text-sm text-[var(--accent-red)]">
         {error || "Document not found"}
       </div>
     );
@@ -280,7 +281,7 @@ export default function DocumentDetailPage() {
   return (
     <div className="space-y-6">
       {permission === "view_once" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-500/40 bg-purple-500/10 px-4 py-3 text-xs text-purple-200">
+        <div className="dash-panel flex flex-wrap items-center justify-between gap-3 border-[var(--accent-purple)]/50 bg-[var(--accent-purple)]/15 px-4 py-3 text-xs text-[var(--text-primary)]">
           <span>
             <strong>View once:</strong> This document can be viewed this single
             time only. Refreshing or leaving this page closes the file and
@@ -289,30 +290,38 @@ export default function DocumentDetailPage() {
           <button
             type="button"
             onClick={closeViewOnce}
-            className="rounded-md border border-purple-400/40 bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-100 hover:bg-purple-500/30"
+            className="dash-pill text-xs"
           >
             Close file
           </button>
         </div>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-white">{doc.title}</h1>
-            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300">
-              {permission === "view_once" ? "view once" : permission}
+      <div className="dash-panel flex flex-wrap items-start justify-between gap-4 p-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold text-[var(--accent-teal)]">
+              {doc.title}
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-teal)]/40 bg-[var(--accent-teal-dim)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-teal)]">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[var(--accent-teal)]"
+              />
+              <span>
+                {permission === "view_once" ? "view once" : permission}
+              </span>
             </span>
           </div>
-          <div className="mt-2 space-y-1 text-xs text-slate-400">
+          <div className="mt-2 space-y-1 text-xs text-[var(--text-secondary)]">
             <div>File: {doc.originalFilename}</div>
-            <div>
-              Type: {formatFileTypeLabel(doc.mimeType, doc.originalFilename)} •
+            <div className="tabular-nums">
+              Type: {formatFileTypeLabel(doc.mimeType, doc.originalFilename)} ·
               Size: {doc.sizeBytes} bytes
             </div>
             <div>Owner: {doc.ownerEmail}</div>
             {shareExpiresAt && (
-              <div className="text-amber-300">
+              <div className="tabular-nums text-[var(--accent-amber)]">
                 Expires on {new Date(shareExpiresAt).toLocaleString()}
               </div>
             )}
@@ -326,18 +335,20 @@ export default function DocumentDetailPage() {
               href={`/api/documents/${doc.id}/view`}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+              className="dash-pill text-xs"
             >
-              View inline
+              <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>View inline</span>
             </a>
           )}
 
           {hasStoredObject && canDownload && (
             <a
               href={`/api/documents/${doc.id}/download`}
-              className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+              className="dash-pill-teal text-xs"
             >
-              Download
+              <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Download</span>
             </a>
           )}
 
@@ -346,9 +357,10 @@ export default function DocumentDetailPage() {
               type="button"
               disabled={deleting}
               onClick={handleDelete}
-              className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20 disabled:opacity-50"
+              className="dash-pill border-[var(--accent-red)]/40 text-xs text-[var(--accent-red)] hover:border-[var(--accent-red)]"
             >
-              {deleting ? "Deleting..." : "Delete"}
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{deleting ? "Deleting..." : "Delete"}</span>
             </button>
           )}
         </div>

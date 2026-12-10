@@ -28,13 +28,14 @@ export default async function DashboardOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">
-            Security Vault Overview
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--accent-teal)]">
+            Vault Overview
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Signed in as <span className="text-slate-200">{user.email}</span> (
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Signed in as{" "}
+            <span className="text-[var(--text-primary)]">{user.email}</span> (
             {user.role}).
           </p>
         </div>

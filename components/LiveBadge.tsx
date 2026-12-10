@@ -7,13 +7,14 @@ export function LiveBadge({ label }: { label?: string }) {
   const isLive = status === "live";
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs text-slate-300">
+    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
       <span
+        aria-hidden="true"
         className={`h-2 w-2 rounded-full ${
-          isLive ? "animate-pulse bg-emerald-400" : "bg-amber-400"
+          isLive ? "bg-[var(--accent-teal)]" : "bg-[var(--accent-amber)]"
         }`}
       />
-      {label ?? (isLive ? "Live" : "Live (syncing)")}
+      <span>{label ?? (isLive ? "Live" : "Syncing")}</span>
     </span>
   );
 }

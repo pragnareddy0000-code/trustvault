@@ -1,23 +1,189 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0b0f19;
-  --surface: #111827;
-  --surface-elevated: #182235;
-  --border: #263248;
-  --text: #f3f6fb;
-  --muted: #94a3b8;
-  --accent: #38bdf8;
-  --accent-strong: #0284c7;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f87171;
+  /* Core dark audit dashboard palette */
+  --bg-void: #070b1a;
+  --bg-panel: #0e1426;
+  --bg-panel-elevated: #121a31;
+  --border-subtle: #1b2440;
+  --border-strong: #273359;
+
+  /* Text hierarchy (>= 4.5:1 on #0E1426) */
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #7c8ba1;
+
+  /* Accents & semantic state tokens */
+  --accent-teal: #3ee6c3;
+  --accent-teal-dim: rgba(62, 230, 195, 0.14);
+  --accent-purple: #7c5cff;
+  --accent-blue: #3b82f6;
+  --accent-pink: #f0589b;
+  --accent-green: #34d399;
+  --accent-amber: #fbbf24;
+  --accent-red: #f87171;
+
+  /* Radii */
+  --radius-panel: 14px;
+  --radius-control: 10px;
+  --radius-pill: 9999px;
+
+  /* Type scale */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 18px;
+  --text-xl: 28px;
+  --text-kpi: 34px;
 }
 
-body {
-  background-color: var(--bg);
-  color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, sans-serif;
+@layer base {
+  html {
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
+      BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--bg-void);
+    background-image:
+      radial-gradient(
+        ellipse 55% 45% at 0% 0%,
+        rgba(62, 230, 195, 0.085),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 50% 50% at 100% 0%,
+        rgba(124, 92, 255, 0.12),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 45% 45% at 100% 100%,
+        rgba(59, 130, 246, 0.09),
+        transparent 70%
+      ),
+      linear-gradient(
+        to right,
+        rgba(27, 36, 64, 0.34) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        rgba(27, 36, 64, 0.34) 1px,
+        transparent 1px
+      );
+    background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    background-attachment: fixed;
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+      Consolas, monospace;
+  }
+
+  :where(
+      button,
+      a[href],
+      input,
+      select,
+      textarea,
+      [tabindex]:not([tabindex="-1"])
+    ):focus-visible {
+    outline: 2px solid var(--accent-teal);
+    outline-offset: 2px;
+  }
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+}
+
+.dash-input {
+  width: 100%;
+  min-height: 40px;
+  background-color: var(--bg-panel-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.dash-input::placeholder {
+  color: var(--text-muted);
+}
+
+.dash-input:focus-visible {
+  border-color: var(--accent-teal);
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 0;
+}
+
+.dash-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 140ms ease, color 140ms ease,
+    background-color 140ms ease;
+}
+
+.dash-pill:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background-color: var(--bg-panel-elevated);
+}
+
+.dash-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dash-pill-teal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(62, 230, 195, 0.45);
+  background-color: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dash-pill-teal:hover:not(:disabled) {
+  background-color: rgba(62, 230, 195, 0.22);
+  box-shadow: 0 0 18px rgba(62, 230, 195, 0.18);
+}
+
+.dash-pill-teal:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -45,8 +45,10 @@ export default function MyDocumentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-white">My Documents</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--accent-teal)]">
+            My Documents
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Private by default. Only you can access uploaded files until you
             explicitly share them.
           </p>
@@ -57,7 +59,7 @@ export default function MyDocumentsPage() {
       <UploadForm onUploaded={loadDocs} />
 
       {loading ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">
+        <div className="dash-panel p-6 text-sm text-[var(--text-secondary)]">
           Loading documents...
         </div>
       ) : (

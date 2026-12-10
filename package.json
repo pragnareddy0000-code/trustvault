@@ -24,6 +24,8 @@
     "@neon/realtime-drizzle": "latest",
     "@neon/realtime-react": "latest",
     "drizzle-orm": "^0.45.2",
+    "lucide-react": "1.89.0",
+    "motion": "15.0.2",
     "next": "^16.0.0",
     "pg": "^8.13.1",
     "pptx-preview": "^1.0.7",

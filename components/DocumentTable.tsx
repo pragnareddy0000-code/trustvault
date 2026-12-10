@@ -30,7 +30,7 @@ export function DocumentTable({
 }) {
   if (documents.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
+      <div className="dash-panel p-8 text-center text-sm text-[var(--text-secondary)]">
         {mode === "owned"
           ? "You have not uploaded any documents yet."
           : "No documents are currently shared with you."}
@@ -39,80 +39,119 @@ export function DocumentTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400">
-          <tr>
-            <th className="px-4 py-3">Title</th>
-            <th className="px-4 py-3">Type</th>
-            <th className="px-4 py-3">Size</th>
-            {mode === "shared" && <th className="px-4 py-3">Owner</th>}
-            {mode === "shared" && <th className="px-4 py-3">Access</th>}
-            <th className="px-4 py-3 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800">
-          {documents.map((doc) => (
-            <tr key={doc.id} className="hover:bg-slate-800/30">
-              <td className="px-4 py-3">
-                <Link
-                  href={`/dashboard/documents/${doc.id}`}
-                  className="font-medium text-sky-300 hover:underline"
-                >
-                  {doc.title}
-                </Link>
-                <div className="text-xs text-slate-500">
-                  {doc.originalFilename}
-                </div>
-              </td>
-              <td className="px-4 py-3 text-xs text-slate-300">
-                {formatFileTypeLabel(doc.mimeType, doc.originalFilename)}
-              </td>
-              <td className="px-4 py-3 text-xs text-slate-300">
-                {formatBytes(doc.sizeBytes)}
-              </td>
+    <div className="dash-panel overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[680px] text-left text-xs">
+          <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-panel-elevated)]/60 text-[var(--text-secondary)]">
+            <tr>
+              <th scope="col" className="px-5 py-3 font-medium">
+                Title
+              </th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Type
+              </th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Size
+              </th>
               {mode === "shared" && (
-                <td className="px-4 py-3 text-xs text-slate-300">
-                  {doc.ownerEmail || "—"}
-                </td>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Owner
+                </th>
               )}
               {mode === "shared" && (
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        doc.permission === "download"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : doc.permission === "view_once"
-                            ? "bg-purple-500/15 text-purple-300"
-                            : "bg-amber-500/15 text-amber-300"
-                      }`}
-                    >
-                      {doc.permission === "view_once"
-                        ? "view once"
-                        : doc.permission}
-                    </span>
-                    {doc.expiresAt && (
-                      <span className="text-xs text-slate-400">
-                        Expires on {new Date(doc.expiresAt).toLocaleString()}
-                      </span>
-                    )}
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Access
+                </th>
+              )}
+              <th scope="col" className="px-5 py-3 text-right font-medium">
+                Action
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border-subtle)]">
+            {documents.map((doc) => (
+              <tr
+                key={doc.id}
+                className="transition-colors hover:bg-[var(--bg-panel-elevated)]/40"
+              >
+                <td className="max-w-[260px] px-5 py-3">
+                  <Link
+                    href={`/dashboard/documents/${doc.id}`}
+                    className="block truncate font-medium text-[var(--accent-teal)] hover:underline"
+                    title={doc.title}
+                  >
+                    {doc.title}
+                  </Link>
+                  <div
+                    className="truncate text-[11px] text-[var(--text-muted)]"
+                    title={doc.originalFilename}
+                  >
+                    {doc.originalFilename}
                   </div>
                 </td>
-              )}
-              <td className="px-4 py-3 text-right">
-                <Link
-                  href={`/dashboard/documents/${doc.id}`}
-                  className="rounded-md border border-slate-700 px-3 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800"
-                >
-                  Open
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                <td className="px-4 py-3 text-[var(--text-secondary)]">
+                  {formatFileTypeLabel(doc.mimeType, doc.originalFilename)}
+                </td>
+                <td className="tabular-nums whitespace-nowrap px-4 py-3 text-[var(--text-primary)]">
+                  {formatBytes(doc.sizeBytes)}
+                </td>
+                {mode === "shared" && (
+                  <td
+                    className="max-w-[180px] truncate px-4 py-3 text-[var(--text-secondary)]"
+                    title={doc.ownerEmail || "—"}
+                  >
+                    {doc.ownerEmail || "—"}
+                  </td>
+                )}
+                {mode === "shared" && (
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          doc.permission === "download"
+                            ? "bg-[var(--accent-teal-dim)] text-[var(--accent-teal)]"
+                            : doc.permission === "view_once"
+                              ? "bg-[var(--accent-purple)]/20 text-[#C4B5FD]"
+                              : "bg-[var(--accent-amber)]/15 text-[var(--accent-amber)]"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            doc.permission === "download"
+                              ? "bg-[var(--accent-teal)]"
+                              : doc.permission === "view_once"
+                                ? "bg-[var(--accent-purple)]"
+                                : "bg-[var(--accent-amber)]"
+                          }`}
+                        />
+                        <span>
+                          {doc.permission === "view_once"
+                            ? "view once"
+                            : doc.permission}
+                        </span>
+                      </span>
+                      {doc.expiresAt && (
+                        <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
+                          Expires {new Date(doc.expiresAt).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                )}
+                <td className="whitespace-nowrap px-5 py-3 text-right">
+                  <Link
+                    href={`/dashboard/documents/${doc.id}`}
+                    className="dash-pill text-xs"
+                  >
+                    Open
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
-

@@ -8,6 +8,8 @@ export default async function VerifyEmailPage({
     token?: string;
     email?: string;
     sent?: string;
+    method?: string;
+    sendError?: string;
     error?: string;
   }>;
 }) {
@@ -16,6 +18,9 @@ export default async function VerifyEmailPage({
   const defaultEmail =
     typeof params.email === "string" ? params.email.trim() : "";
   const initialSent = params.sent === "1";
+  const initialMethod = params.method === "link" ? "link" : "otp";
+  const initialSendError =
+    typeof params.sendError === "string" ? params.sendError.trim() : null;
   const urlError =
     typeof params.error === "string" ? params.error.trim() : null;
 
@@ -54,6 +59,8 @@ export default async function VerifyEmailPage({
     <VerifyEmailForm
       defaultEmail={defaultEmail}
       initialSent={initialSent}
+      initialMethod={initialMethod}
+      initialSendError={initialSendError}
       tokenVerification={tokenVerification}
     />
   );

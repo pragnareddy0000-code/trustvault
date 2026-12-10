@@ -71,8 +71,18 @@ export async function signUpWithEmail(
     redirect("/dashboard");
   }
 
-  await sendVerificationChallenge(email).catch(() => {});
+  const sent = await sendVerificationChallenge(email);
   await auth.signOut().catch(() => {});
 
-  redirect(`/auth/verify-email?email=${encodeURIComponent(email)}&sent=1`);
+  if (sent.ok) {
+    redirect(
+      `/auth/verify-email?email=${encodeURIComponent(email)}&sent=1&method=${sent.method ?? "otp"}`
+    );
+  }
+
+  redirect(
+    `/auth/verify-email?email=${encodeURIComponent(email)}&sendError=${encodeURIComponent(
+      sent.errorMessage || "Could not send verification code to your email."
+    )}`
+  );
 }

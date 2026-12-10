@@ -46,6 +46,17 @@ export const auditFilterQuerySchema = paginationQuerySchema.extend({
   documentId: z.string().uuid().optional(),
 });
 
+export const auditSummaryRangeSchema = z.enum(["7d", "30d", "90d"]).default("30d");
+export const auditSummaryTabSchema = z
+  .enum(["authorized", "protected", "alerts"])
+  .default("authorized");
+
+export const auditSummaryQuerySchema = z.object({
+  range: auditSummaryRangeSchema,
+  tab: auditSummaryTabSchema.optional(),
+  documentId: z.string().uuid().optional(),
+});
+
 export const updateProfileNameSchema = z
   .string()
   .trim()

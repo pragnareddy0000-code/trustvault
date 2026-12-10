@@ -6,6 +6,19 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
+import {
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Share2,
+  ShieldAlert,
+  Trash2,
+  Upload,
+  XCircle,
+} from "lucide-react";
 import { useLiveSync } from "@/components/RealtimeProvider";
 import type {
   AccountStats,
@@ -64,13 +77,13 @@ function getPasswordStrength(password: string): {
   if (!password) {
     return {
       label: "Use 10–128 characters with mixed case, numbers, and symbols.",
-      tone: "text-slate-400",
+      tone: "text-[var(--text-secondary)]",
     };
   }
   if (password.length < 10) {
     return {
       label: `Too short (${password.length}/10 minimum characters).`,
-      tone: "text-red-300",
+      tone: "text-[var(--accent-red)]",
     };
   }
 
@@ -81,17 +94,17 @@ function getPasswordStrength(password: string): {
   if (/[^A-Za-z0-9]/.test(password)) variety += 1;
 
   if (password.length >= 14 && variety >= 3) {
-    return { label: "Strength: Strong", tone: "text-emerald-300" };
+    return { label: "Strength: Strong", tone: "text-[var(--accent-teal)]" };
   }
   if (variety >= 2) {
     return {
       label: "Strength: Fair (add symbols or extra length to strengthen)",
-      tone: "text-amber-300",
+      tone: "text-[var(--accent-amber)]",
     };
   }
   return {
     label: "Strength: Weak (mix uppercase, numbers, and symbols)",
-    tone: "text-amber-300",
+    tone: "text-[var(--accent-amber)]",
   };
 }
 
@@ -111,31 +124,32 @@ function formatActionLabel(action: string): string {
 }
 
 function ActivityIcon({ action }: { action: string }) {
-  const icon =
+  const Icon =
     action === "upload"
-      ? "↑"
+      ? Upload
       : action === "download"
-        ? "↓"
+        ? Download
         : action === "view"
-          ? "◉"
+          ? Eye
           : action === "share"
-            ? "⇄"
+            ? Share2
             : action === "revoke"
-              ? "✕"
+              ? XCircle
               : action === "delete"
-                ? "⌫"
-                : action === "password_changed" || action === "sessions_revoked"
-                  ? "⚿"
+                ? Trash2
+                : action === "password_changed" ||
+                    action === "sessions_revoked"
+                  ? KeyRound
                   : action === "access_denied" || action === "login_failed"
-                    ? "!"
-                    : "•";
+                    ? ShieldAlert
+                    : LogIn;
 
   return (
     <span
       aria-hidden="true"
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900 font-mono text-xs text-sky-300"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--accent-teal)]"
     >
-      {icon}
+      <Icon size={15} strokeWidth={1.75} />
     </span>
   );
 }
@@ -165,7 +179,10 @@ function PasswordInput({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-medium text-slate-300">
+      <label
+        htmlFor={id}
+        className="block text-xs font-medium text-[var(--text-secondary)]"
+      >
         {label}
       </label>
       <div className="relative mt-1">
@@ -179,15 +196,19 @@ function PasswordInput({
           minLength={minLength}
           maxLength={maxLength}
           required={required}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 pr-16 text-sm text-white focus:border-sky-500 focus:outline-none"
+          className="dash-input pr-11"
         />
         <button
           type="button"
           onClick={() => setVisible((prev) => !prev)}
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-panel)] hover:text-[var(--text-primary)]"
         >
-          {visible ? "Hide" : "Show"}
+          {visible ? (
+            <EyeOff size={15} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Eye size={15} strokeWidth={1.75} aria-hidden="true" />
+          )}
         </button>
       </div>
     </div>
@@ -211,19 +232,16 @@ export function ProfileClient({
     message: string;
   } | null>(null);
 
-  // Account name state
   const [nameInput, setNameInput] = useState(initialName);
   const [nameError, setNameError] = useState<string | null>(null);
   const [isSavingName, setIsSavingName] = useState(false);
 
-  // Password state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwError, setPwError] = useState<string | null>(null);
   const [isChangingPw, setIsChangingPw] = useState(false);
 
-  // Live stats, activity, sessions
   const [stats, setStats] = useState<AccountStats>(initialStats);
   const [activity, setActivity] =
     useState<SafeActivityItem[]>(initialActivity);
@@ -407,8 +425,10 @@ export function ProfileClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Profile & Security</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="text-[28px] font-bold tracking-tight text-[var(--accent-teal)]">
+          Profile &amp; Security
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Manage your display name, password, active devices, and recent
           activity.
         </p>
@@ -418,58 +438,57 @@ export function ProfileClient({
         <div
           role="status"
           aria-live="polite"
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+          className={`dash-panel flex items-center justify-between gap-3 px-4 py-3 text-sm ${
             toast.type === "success"
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-              : "border-red-500/40 bg-red-500/10 text-red-200"
+              ? "border-[var(--accent-teal)]/45 bg-[var(--accent-teal-dim)] text-[var(--accent-teal)]"
+              : "border-[var(--accent-red)]/45 bg-[var(--accent-red)]/10 text-[var(--accent-red)]"
           }`}
         >
           <span>{toast.message}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-xs underline opacity-80 hover:opacity-100"
+            className="text-xs underline"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Account Stats Cards */}
       <section aria-labelledby="stats-heading">
         <h2 id="stats-heading" className="sr-only">
           Account Stats
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="text-xs font-medium uppercase text-slate-400">
-              Owned Documents
+          <div className="dash-panel p-4">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
+              Owned documents
             </div>
-            <div className="mt-1.5 text-2xl font-bold text-white">
+            <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
               {stats.ownedDocuments}
             </div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="text-xs font-medium uppercase text-slate-400">
-              Shared With Me
+          <div className="dash-panel p-4">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
+              Shared with me
             </div>
-            <div className="mt-1.5 text-2xl font-bold text-white">
+            <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
               {stats.sharedWithMe}
             </div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="text-xs font-medium uppercase text-slate-400">
-              Active Shares Given
+          <div className="dash-panel p-4">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
+              Active shares given
             </div>
-            <div className="mt-1.5 text-2xl font-bold text-white">
+            <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
               {stats.activeSharesGiven}
             </div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="text-xs font-medium uppercase text-slate-400">
-              Storage Used
+          <div className="dash-panel p-4">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
+              Storage used
             </div>
-            <div className="mt-1.5 text-2xl font-bold text-white">
+            <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
               {formatBytes(stats.totalStorageBytes)}
             </div>
           </div>
@@ -477,31 +496,33 @@ export function ProfileClient({
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Account Card */}
-        <section
-          aria-labelledby="account-heading"
-          className="rounded-xl border border-slate-800 bg-slate-900/70 p-6"
-        >
+        <section aria-labelledby="account-heading" className="dash-panel p-6">
           <h2
             id="account-heading"
-            className="text-lg font-semibold text-white"
+            className="text-lg font-semibold text-[var(--text-primary)]"
           >
             Account
           </h2>
-          <div className="mt-4 space-y-2 text-sm text-slate-300">
+          <div className="mt-4 space-y-2 text-sm text-[var(--text-secondary)]">
             <div>
-              <span className="text-xs uppercase text-slate-400">Email: </span>
-              <span className="font-medium text-white">{email}</span>
+              <span className="text-xs text-[var(--text-muted)]">Email: </span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {email}
+              </span>
             </div>
             <div>
-              <span className="text-xs uppercase text-slate-400">Role: </span>
-              <span className="font-medium text-white">{role}</span>
+              <span className="text-xs text-[var(--text-muted)]">
+                Role (read-only):{" "}
+              </span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {role}
+              </span>
             </div>
             <div>
-              <span className="text-xs uppercase text-slate-400">
+              <span className="text-xs text-[var(--text-muted)]">
                 Last login:{" "}
               </span>
-              <span className="text-slate-200">
+              <span className="tabular-nums text-[var(--text-primary)]">
                 {lastLoginAt
                   ? hydrated
                     ? new Date(lastLoginAt).toLocaleString()
@@ -513,12 +534,12 @@ export function ProfileClient({
 
           <form
             onSubmit={handleNameSubmit}
-            className="mt-6 space-y-3 border-t border-slate-800 pt-5"
+            className="mt-6 space-y-3 border-t border-[var(--border-subtle)] pt-5"
           >
             <div>
               <label
                 htmlFor="profile-name"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Display name
               </label>
@@ -535,35 +556,33 @@ export function ProfileClient({
                     setNameError(validateNameClient(e.target.value));
                   }
                 }}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+                className="dash-input mt-1"
               />
               {nameError && (
-                <p className="mt-1 text-xs text-red-300">{nameError}</p>
+                <p className="mt-1 text-xs text-[var(--accent-red)]">
+                  {nameError}
+                </p>
               )}
             </div>
 
             <button
               type="submit"
               disabled={isSavingName}
-              className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+              className="dash-pill-teal text-xs"
             >
               {isSavingName ? "Saving..." : "Save name"}
             </button>
           </form>
         </section>
 
-        {/* Security Card: Password Change */}
-        <section
-          aria-labelledby="security-heading"
-          className="rounded-xl border border-slate-800 bg-slate-900/70 p-6"
-        >
+        <section aria-labelledby="security-heading" className="dash-panel p-6">
           <h2
             id="security-heading"
-            className="text-lg font-semibold text-white"
+            className="text-lg font-semibold text-[var(--text-primary)]"
           >
-            Security & Password
+            Security &amp; Password
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
             Changing your password verifies your current password and signs out
             all other devices.
           </p>
@@ -613,7 +632,7 @@ export function ProfileClient({
             />
 
             {pwError && (
-              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              <p className="rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
                 {pwError}
               </p>
             )}
@@ -621,7 +640,7 @@ export function ProfileClient({
             <button
               type="submit"
               disabled={isChangingPw}
-              className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+              className="dash-pill-teal text-xs"
             >
               {isChangingPw ? "Updating password..." : "Change password"}
             </button>
@@ -630,20 +649,16 @@ export function ProfileClient({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Active Sessions Card */}
-        <section
-          aria-labelledby="sessions-heading"
-          className="rounded-xl border border-slate-800 bg-slate-900/70 p-6"
-        >
+        <section aria-labelledby="sessions-heading" className="dash-panel p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2
                 id="sessions-heading"
-                className="text-lg font-semibold text-white"
+                className="text-lg font-semibold text-[var(--text-primary)]"
               >
                 Active Sessions
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 Devices signed into your TrustVault account.
               </p>
             </div>
@@ -652,7 +667,7 @@ export function ProfileClient({
                 type="button"
                 disabled={revokingAll}
                 onClick={handleRevokeOthers}
-                className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/20 disabled:opacity-50"
+                className="dash-pill border-[var(--accent-red)]/40 text-xs text-[var(--accent-red)]"
               >
                 {revokingAll ? "Signing out..." : "Sign out all other devices"}
               </button>
@@ -660,11 +675,11 @@ export function ProfileClient({
           </div>
 
           {sessionsError ? (
-            <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <p className="mt-4 rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
               {sessionsError}
             </p>
           ) : sessions.length === 0 ? (
-            <p className="mt-4 text-xs text-slate-400">
+            <p className="mt-4 text-xs text-[var(--text-secondary)]">
               No active sessions found.
             </p>
           ) : (
@@ -672,23 +687,27 @@ export function ProfileClient({
               {sessions.map((s) => (
                 <li
                   key={s.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-panel-elevated)]/60 px-3.5 py-2.5"
                 >
                   <div>
-                    <div className="flex items-center gap-2 text-sm font-medium text-white">
+                    <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                       <span>{s.device}</span>
                       {s.isCurrent && (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-teal-dim)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-teal)]">
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 rounded-full bg-[var(--accent-teal)]"
+                          />
                           This device
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-400">
+                    <div className="tabular-nums mt-0.5 text-xs text-[var(--text-secondary)]">
                       Last active:{" "}
                       {hydrated
                         ? formatRelativeTime(s.updatedAt, nowMs)
                         : s.updatedAt}{" "}
-                      • Created:{" "}
+                      · Created:{" "}
                       {hydrated
                         ? new Date(s.createdAt).toLocaleDateString()
                         : s.createdAt.slice(0, 10)}
@@ -700,9 +719,12 @@ export function ProfileClient({
                       type="button"
                       disabled={sessionBusyId === s.id || revokingAll}
                       onClick={() => handleRevokeOne(s.id)}
-                      className="rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                      className="dash-pill text-xs"
                     >
-                      {sessionBusyId === s.id ? "Signing out..." : "Sign out"}
+                      <LogOut size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>
+                        {sessionBusyId === s.id ? "Signing out..." : "Sign out"}
+                      </span>
                     </button>
                   )}
                 </li>
@@ -711,34 +733,32 @@ export function ProfileClient({
           )}
         </section>
 
-        {/* My Recent Activity Card */}
-        <section
-          aria-labelledby="activity-heading"
-          className="rounded-xl border border-slate-800 bg-slate-900/70 p-6"
-        >
+        <section aria-labelledby="activity-heading" className="dash-panel p-6">
           <h2
             id="activity-heading"
-            className="text-lg font-semibold text-white"
+            className="text-lg font-semibold text-[var(--text-primary)]"
           >
             My Recent Activity
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
             Your latest security and document actions.
           </p>
 
           {activity.length === 0 ? (
-            <p className="mt-6 text-sm text-slate-400">No activity yet</p>
+            <p className="mt-6 text-sm text-[var(--text-secondary)]">
+              No activity yet
+            </p>
           ) : (
             <ul className="mt-4 space-y-2.5">
               {activity.map((item, idx) => (
                 <li
                   key={`${item.action}-${item.createdAt}-${idx}`}
-                  className="flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2.5"
+                  className="flex items-start gap-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-panel-elevated)]/60 px-3.5 py-2.5"
                 >
                   <ActivityIcon action={item.action} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-white">
+                      <span className="text-sm font-medium text-[var(--text-primary)]">
                         {formatActionLabel(item.action)}
                       </span>
                       <time
@@ -748,7 +768,7 @@ export function ProfileClient({
                             ? new Date(item.createdAt).toLocaleString()
                             : item.createdAt
                         }
-                        className="text-xs text-slate-400"
+                        className="tabular-nums text-xs text-[var(--text-secondary)]"
                       >
                         {hydrated
                           ? formatRelativeTime(item.createdAt, nowMs)
@@ -756,11 +776,13 @@ export function ProfileClient({
                       </time>
                     </div>
                     {item.documentTitle && (
-                      <div className="truncate text-xs text-sky-300">
+                      <div className="truncate text-xs text-[var(--accent-teal)]">
                         {item.documentTitle}
                       </div>
                     )}
-                    <div className="text-xs text-slate-400">{item.summary}</div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      {item.summary}
+                    </div>
                   </div>
                 </li>
               ))}

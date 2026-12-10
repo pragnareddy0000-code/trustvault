@@ -42,7 +42,10 @@ export async function sendVerificationEmailAction(
   return {
     error: null,
     sentEmail: email,
-    success: "OTP has been sent to your email.",
+    success:
+      sent.method === "link"
+        ? "A verification link has been sent to your email."
+        : "A 6-digit verification code (OTP) has been sent to your email.",
   };
 }
 
@@ -51,7 +54,7 @@ export async function verifyEmailCodeAction(
   formData: FormData
 ): Promise<VerifyOtpState> {
   const email = String(formData.get("email") || "").trim().toLowerCase();
-  const otp = String(formData.get("otp") || "").trim();
+  const otp = String(formData.get("otp") || "").replace(/\s+/g, "").trim();
 
   if (!email || !email.includes("@")) {
     return {

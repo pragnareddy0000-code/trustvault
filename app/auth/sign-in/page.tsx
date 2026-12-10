@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { ShieldCheck } from "lucide-react";
 import { signInWithEmail, type AuthActionState } from "./actions";
 
 const initialState: AuthActionState = { error: null };
@@ -14,9 +15,15 @@ export default function SignInPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold text-white">Sign in to TrustVault</h1>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="dash-panel p-8">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--accent-teal)]">
+          <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>TrustVault</span>
+        </div>
+        <h1 className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
+          Sign in to TrustVault
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Access your private documents and shared vault.
         </p>
 
@@ -24,7 +31,7 @@ export default function SignInPage() {
           <div>
             <label
               htmlFor="email"
-              className="block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
             >
               Email
             </label>
@@ -34,7 +41,7 @@ export default function SignInPage() {
               type="email"
               required
               autoComplete="email"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              className="dash-input mt-1"
             />
           </div>
 
@@ -42,13 +49,13 @@ export default function SignInPage() {
             <div className="flex items-center justify-between">
               <label
                 htmlFor="password"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Password
               </label>
               <Link
                 href="/auth/forgot-password"
-                className="text-xs text-sky-400 hover:underline"
+                className="text-xs text-[var(--accent-teal)] hover:underline"
               >
                 Forgot password?
               </Link>
@@ -59,12 +66,12 @@ export default function SignInPage() {
               type="password"
               required
               autoComplete="current-password"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              className="dash-input mt-1"
             />
           </div>
 
           {state.error && (
-            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <p className="rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
               {state.error}
             </p>
           )}
@@ -72,15 +79,18 @@ export default function SignInPage() {
           <button
             type="submit"
             disabled={isPending}
-            className="w-full rounded-lg bg-sky-500 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            className="dash-pill-teal w-full py-2.5"
           >
             {isPending ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-[var(--text-secondary)]">
           Need an account?{" "}
-          <Link href="/auth/sign-up" className="text-sky-400 hover:underline">
+          <Link
+            href="/auth/sign-up"
+            className="text-[var(--accent-teal)] hover:underline"
+          >
             Create one
           </Link>
         </p>
@@ -88,4 +98,3 @@ export default function SignInPage() {
     </main>
   );
 }
-

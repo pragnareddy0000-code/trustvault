@@ -40,8 +40,17 @@ export async function signInWithEmail(
       (result.error as { status?: number }).status === 403;
 
     if (needsVerification) {
-      await sendVerificationChallenge(email).catch(() => {});
-      redirect(`/auth/verify-email?email=${encodeURIComponent(email)}&sent=1`);
+      const sent = await sendVerificationChallenge(email);
+      if (sent.ok) {
+        redirect(
+          `/auth/verify-email?email=${encodeURIComponent(email)}&sent=1&method=${sent.method ?? "otp"}`
+        );
+      }
+      redirect(
+        `/auth/verify-email?email=${encodeURIComponent(email)}&sendError=${encodeURIComponent(
+          sent.errorMessage || "Could not send verification code to your email."
+        )}`
+      );
     }
 
     return { error: errMsg };
@@ -64,8 +73,17 @@ export async function signInWithEmail(
 
   if (sessionData?.user && sessionData.user.emailVerified === false) {
     await auth.signOut().catch(() => {});
-    await sendVerificationChallenge(email).catch(() => {});
-    redirect(`/auth/verify-email?email=${encodeURIComponent(email)}&sent=1`);
+    const sent = await sendVerificationChallenge(email);
+    if (sent.ok) {
+      redirect(
+        `/auth/verify-email?email=${encodeURIComponent(email)}&sent=1&method=${sent.method ?? "otp"}`
+      );
+    }
+    redirect(
+      `/auth/verify-email?email=${encodeURIComponent(email)}&sendError=${encodeURIComponent(
+        sent.errorMessage || "Could not send verification code to your email."
+      )}`
+    );
   }
 
   if (sessionData?.user?.id && sessionData.user.email) {
