@@ -1,44 +1,276 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Activity,
+  ClipboardList,
   Download,
-  MoreHorizontal,
-  Search,
+  Eye,
+  FileText,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Share2,
   ShieldAlert,
-  ShieldCheck,
-  Table2,
+  Trash2,
+  Upload,
+  UserRound,
+  XCircle,
+  type LucideIcon,
 } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { StatCard } from "@/components/ui/StatCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   EventsByTypeDonut,
   KpiSparkCard,
   WideAlertsAreaChart,
 } from "@/components/AuditCharts";
 import { AuditTable, type UnifiedAuditRow } from "@/components/AuditTable";
-import { useLiveSync } from "@/components/RealtimeProvider";
 import type {
   AuditDashboardTab,
   AuditSummaryRange,
   AuditSummaryResult,
 } from "@/lib/audit/summary";
+import { formatDateTime } from "@/lib/utils/format";
+import {
+  AuditIntegrityHeader,
+  AuditToolbar,
+  RepairChainDialog,
+} from "./AuditTrailControls";
+import {
+  exportAuditRowsCsv,
+  useAuditTrailData,
+  type OwnedDocOption,
+} from "./useAuditTrailData";
 
-interface OwnedDocOption {
-  id: string;
-  title: string;
+const EMPTY_BY_TYPE = {
+  view: 0,
+  download: 0,
+  share: 0,
+  revoke: 0,
+  upload: 0,
+  login: 0,
+  denied: 0,
+};
+
+function buildAuditEndpoint(isAdmin: boolean, selectedDocId: string): string {
+  if (isAdmin) {
+    return selectedDocId
+      ? `/api/audit?documentId=${encodeURIComponent(selectedDocId)}`
+      : "/api/audit";
+  }
+  return selectedDocId
+    ? `/api/documents/${encodeURIComponent(selectedDocId)}/audit`
+    : "/api/audit/mine";
 }
 
-interface VerifyResult {
-  ok: boolean;
-  totalEntries: number;
-  headHash: string | null;
-  brokenSeq: number | null;
-  reason: string | null;
+function AuditOverviewCharts({
+  summary,
+  summaryLoading,
+  range,
+  activeTab,
+  showChartTable,
+}: {
+  summary: AuditSummaryResult | null;
+  summaryLoading: boolean;
+  range: AuditSummaryRange;
+  activeTab: AuditDashboardTab;
+  showChartTable: boolean;
+}) {
+  const series = summary?.dailySeries ?? [];
+  const allowedTotal = summary?.totals.allowed ?? 0;
+  const protectedDocs = summary?.totals.protectedDocuments ?? 0;
+  const activeShares = summary?.totals.activeShares ?? 0;
+  const isAlertsTab = activeTab === "alerts";
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <KpiSparkCard
+          label="Authorized"
+          value={allowedTotal}
+          sublabel={`Allowed actions in last ${range}`}
+          series={series}
+          valueKey="allowed"
+          calloutCaption="allowed"
+          loading={summaryLoading}
+        />
+
+        <KpiSparkCard
+          label="Protected"
+          value={protectedDocs}
+          sublabel={`${activeShares} active shares enforced`}
+          series={series}
+          valueKey={isAlertsTab ? "denied" : "allowed"}
+          calloutCaption={isAlertsTab ? "alerts" : "events"}
+          loading={summaryLoading}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <WideAlertsAreaChart
+            title="Alerts"
+            series={series}
+            valueKey="denied"
+            loading={summaryLoading}
+            showTable={showChartTable}
+          />
+        </div>
+        <div>
+          <EventsByTypeDonut
+            byType={summary?.byType ?? EMPTY_BY_TYPE}
+            loading={summaryLoading}
+          />
+        </div>
+      </div>
+    </div>
+  );
 }
 
-function escapeCsvCell(value: string): string {
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
+const TIMELINE_ICONS: Record<string, LucideIcon> = {
+  upload: Upload,
+  download: Download,
+  view: Eye,
+  share: Share2,
+  revoke: XCircle,
+  delete: Trash2,
+  login: LogIn,
+  logout: LogOut,
+  password_changed: KeyRound,
+  sessions_revoked: KeyRound,
+  access_denied: ShieldAlert,
+  login_failed: ShieldAlert,
+};
+
+function getDateGroupLabel(iso: string): "Today" | "Yesterday" | "Earlier" {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Earlier";
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime();
+  const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+  const ts = date.getTime();
+  if (ts >= startOfToday) return "Today";
+  if (ts >= startOfYesterday) return "Yesterday";
+  return "Earlier";
+}
+
+function RecentActivityTimeline({ rows }: { rows: UnifiedAuditRow[] }) {
+  const grouped = useMemo(() => {
+    const groups: Record<"Today" | "Yesterday" | "Earlier", UnifiedAuditRow[]> =
+      {
+        Today: [],
+        Yesterday: [],
+        Earlier: [],
+      };
+    for (const row of rows) {
+      groups[getDateGroupLabel(row.timestamp)].push(row);
+    }
+    return groups;
+  }, [rows]);
+
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={Activity}
+        title="No activity recorded"
+        description="Activity will appear here as events are recorded in your vault."
+      />
+    );
+  }
+
+  const orderedGroups: Array<"Today" | "Yesterday" | "Earlier"> = [
+    "Today",
+    "Yesterday",
+    "Earlier",
+  ];
+
+  return (
+    <div className="tv-card p-6">
+      <div className="space-y-8">
+        {orderedGroups.map((groupName) => {
+          const items = grouped[groupName];
+          if (items.length === 0) return null;
+
+          return (
+            <section key={groupName} aria-label={`${groupName} activity`}>
+              <div className="mb-4 flex items-center gap-2.5">
+                <h2 className="text-[13px] font-semibold tracking-wide text-[#2B2644] uppercase">
+                  {groupName}
+                </h2>
+                <span className="tabular-nums rounded-full border border-[#E5E7EB] bg-[#F9FAFB] px-2 py-0.5 text-[11px] font-medium text-[#667085]">
+                  {items.length}
+                </span>
+              </div>
+
+              <div className="relative space-y-5 pl-6 before:absolute before:top-2 before:bottom-2 before:left-[15px] before:w-px before:bg-[#E5E7EB]">
+                {items.map((item) => {
+                  const Icon = TIMELINE_ICONS[item.actionCode] ?? Activity;
+                  const statusTone =
+                    item.status === "Allowed"
+                      ? "success"
+                      : item.status === "Denied"
+                        ? "error"
+                        : "warning";
+
+                  return (
+                    <div
+                      key={item.key}
+                      className="relative flex items-start gap-4"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute -left-6 flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#2B2644]"
+                      >
+                        <Icon size={14} strokeWidth={1.75} />
+                      </span>
+
+                      <div className="min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[13px] font-semibold text-[#111111]">
+                              {item.actionLabel}
+                            </span>
+                            <StatusBadge
+                              label={
+                                item.status === "Allowed"
+                                  ? "Success"
+                                  : item.status
+                              }
+                              tone={statusTone}
+                            />
+                          </div>
+                          <time
+                            dateTime={item.timestamp}
+                            className="tabular-nums text-[12px] text-[#98A2B3]"
+                          >
+                            {formatDateTime(item.timestamp)}
+                          </time>
+                        </div>
+
+                        <p className="mt-1 text-[13px] text-[#667085]">
+                          <span className="font-medium text-[#111111]">
+                            {item.item}
+                          </span>{" "}
+                          · Actor: {item.user}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function AuditTrailView({
@@ -60,29 +292,33 @@ export function AuditTrailView({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [liveDocs, setLiveDocs] = useState<OwnedDocOption[] | null>(null);
-  const docs = liveDocs ?? ownedDocs;
+  const [primaryView, setPrimaryView] = useState<"logs" | "activity">("logs");
   const [selectedDocId, setSelectedDocId] = useState<string>(
     initialDocumentId || ""
   );
   const [activeTab, setActiveTab] = useState<AuditDashboardTab>(initialTab);
   const [range, setRange] = useState<AuditSummaryRange>(initialRange);
-
-  const [summary, setSummary] = useState<AuditSummaryResult | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState(true);
-  const [verifying, setVerifying] = useState(false);
-  const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
-
   const [searchQuery, setSearchQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [showCharts, setShowCharts] = useState(false);
   const [showChartTable, setShowChartTable] = useState(false);
   const [visibleRows, setVisibleRows] = useState<UnifiedAuditRow[]>([]);
-
+  const [allRows, setAllRows] = useState<UnifiedAuditRow[]>([]);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const data = useAuditTrailData({
+    isAdmin,
+    ownedDocs,
+    activeTab,
+    range,
+    selectedDocId,
+  });
 
   const syncUrlParams = useCallback(
-    (nextTab: AuditDashboardTab, nextRange: AuditSummaryRange, nextDoc: string) => {
+    (
+      nextTab: AuditDashboardTab,
+      nextRange: AuditSummaryRange,
+      nextDoc: string
+    ) => {
       const params = new URLSearchParams(searchParams?.toString() ?? "");
       params.set("tab", nextTab);
       params.set("range", nextRange);
@@ -93,413 +329,162 @@ export function AuditTrailView({
     [pathname, router, searchParams]
   );
 
-  const fetchSummary = useCallback(async () => {
-    try {
-      const qs = new URLSearchParams({ range, tab: activeTab });
-      if (selectedDocId) qs.set("documentId", selectedDocId);
-      const res = await fetch(`/api/audit/summary?${qs.toString()}`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = (await res.json()) as AuditSummaryResult;
-        setSummary(data);
-      }
-    } finally {
-      setSummaryLoading(false);
-    }
-  }, [activeTab, range, selectedDocId]);
+  const endpoint = buildAuditEndpoint(isAdmin, selectedDocId);
+  const brokenSeq =
+    data.verifyResult && !data.verifyResult.ok
+      ? data.verifyResult.brokenSeq
+      : null;
+  const showRepairDialog =
+    data.repairConfirmOpen &&
+    data.verifyResult !== null &&
+    !data.verifyResult.ok;
 
-  useEffect(() => {
-    setSummaryLoading(true);
-    void fetchSummary();
-  }, [fetchSummary]);
-
-  const handleVerify = useCallback(async () => {
-    if (!isAdmin) return;
-    setVerifying(true);
-    try {
-      const res = await fetch("/api/audit/verify", { cache: "no-store" });
-      if (res.ok || res.status === 409) {
-        const data = (await res.json()) as VerifyResult;
-        setVerifyResult(data);
-      }
-    } finally {
-      setVerifying(false);
-    }
-  }, [isAdmin]);
-
-  useEffect(() => {
-    if (isAdmin) {
-      void handleVerify();
-    }
-  }, [isAdmin, handleVerify]);
-
-  const refreshDocOptions = useCallback(async () => {
-    if (isAdmin) return;
-    try {
-      const res = await fetch("/api/documents?scope=owned", {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setLiveDocs(
-          (data.documents ?? []).map((d: { id: string; title: string }) => ({
-            id: d.id,
-            title: d.title,
-          }))
-        );
-      }
-    } catch {
-      // Ignore transient errors
-    }
-  }, [isAdmin]);
-
-  useLiveSync(
-    () => {
-      void fetchSummary();
-      void refreshDocOptions();
-    },
-    {
-      eventTypes: [
-        "audit:created",
-        "document:created",
-        "document:deleted",
-        "share:created",
-        "share:updated",
-        "share:revoked",
-      ],
-    }
-  );
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function handleOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    function handleEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [menuOpen]);
-
-  function handleExportCsv() {
-    const header = ["Status", "Item", "Action", "User", "Time", "Entry"];
-    const lines = [header.map(escapeCsvCell).join(",")];
-    for (const r of visibleRows) {
-      const entry =
-        r.seq !== null
-          ? `#${r.seq}${r.entryHash ? ` (${r.entryHash.slice(0, 12)})` : ""}`
-          : "";
-      lines.push(
-        [
-          r.status,
-          r.item,
-          r.actionLabel,
-          r.user,
-          new Date(r.timestamp).toISOString(),
-          entry,
-        ]
-          .map(escapeCsvCell)
-          .join(",")
-      );
-    }
-
-    const blob = new Blob([lines.join("\n")], {
-      type: "text/csv;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `trustvault-audit-${activeTab}-${range}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
-
-  const endpoint = isAdmin
-    ? selectedDocId
-      ? `/api/audit?documentId=${encodeURIComponent(selectedDocId)}`
-      : "/api/audit"
-    : selectedDocId
-      ? `/api/documents/${encodeURIComponent(selectedDocId)}/audit`
-      : "/api/audit/mine";
-
-  const tabs: Array<{ id: AuditDashboardTab; label: string }> = [
-    { id: "authorized", label: "Authorized" },
-    { id: "protected", label: "Protected" },
-    { id: "alerts", label: "Alerts" },
-  ];
+  const byType = data.summary?.byType ?? EMPTY_BY_TYPE;
+  const totalEventsCount =
+    (data.summary?.totals.allowed ?? 0) + (data.summary?.totals.denied ?? 0);
+  const documentEventsCount = byType.view + byType.download + byType.upload;
+  const accountEventsCount = byType.login + byType.denied;
+  const sharingEventsCount = byType.share + byType.revoke;
 
   return (
     <div className="space-y-6">
-      {/* Top Bar: centered tab switcher + right-aligned pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="hidden min-w-[140px] lg:block">
-          {docs.length > 0 && (
-            <select
-              aria-label="Filter audit by document"
-              value={selectedDocId}
-              onChange={(e) => {
-                const next = e.target.value;
-                setSelectedDocId(next);
-                syncUrlParams(activeTab, range, next);
-              }}
-              className="dash-input max-w-[200px] py-1.5 text-xs"
-            >
-              <option value="">
-                {isAdmin ? "All documents" : "All my documents"}
-              </option>
-              {docs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+      <AuditIntegrityHeader
+        isAdmin={isAdmin}
+        verifyResult={data.verifyResult}
+        verifying={data.verifying}
+        repairing={data.repairing}
+        onVerify={() => void data.handleVerify()}
+        onOpenRepair={() => {
+          data.setRepairError(null);
+          data.setRepairConfirmOpen(true);
+        }}
+      />
 
-        <nav
+      {/* Audit Summary */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Events"
+          value={data.summaryLoading ? "—" : totalEventsCount}
+          icon={ClipboardList}
+          meta={`Recorded in last ${range}`}
+        />
+        <StatCard
+          label="Document Events"
+          value={data.summaryLoading ? "—" : documentEventsCount}
+          icon={FileText}
+          meta="Uploads, previews, downloads"
+        />
+        <StatCard
+          label="Account Events"
+          value={data.summaryLoading ? "—" : accountEventsCount}
+          icon={UserRound}
+          meta={`${byType.denied} denied attempts`}
+        />
+        <StatCard
+          label="Sharing Events"
+          value={data.summaryLoading ? "—" : sharingEventsCount}
+          icon={Share2}
+          meta={`${data.summary?.totals.activeShares ?? 0} active shares`}
+        />
+      </div>
+
+      {/* Primary View Switcher: Recent Logs | Recent Activity */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB]">
+        <div
+          role="tablist"
           aria-label="Audit views"
-          className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-1"
+          className="flex items-center gap-6"
         >
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  syncUrlParams(tab.id, range, selectedDocId);
-                }}
-                className={`relative whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? "bg-[var(--accent-teal-dim)] text-[var(--accent-teal)] shadow-[0_0_14px_rgba(62,230,195,0.18)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => searchInputRef.current?.focus()}
-            className="dash-pill text-xs"
+            role="tab"
+            id="tab-recent-logs"
+            aria-selected={primaryView === "logs"}
+            aria-controls="panel-recent-logs"
+            onClick={() => setPrimaryView("logs")}
+            className={`relative pb-3 text-[14px] font-semibold transition ${
+              primaryView === "logs"
+                ? "text-[#2B2644] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#2B2644]"
+                : "text-[#667085] hover:text-[#111111]"
+            }`}
           >
-            <Search size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Search</span>
+            Recent Logs
           </button>
 
           <button
             type="button"
-            onClick={handleExportCsv}
-            disabled={visibleRows.length === 0}
-            className="dash-pill text-xs"
+            role="tab"
+            id="tab-recent-activity"
+            aria-selected={primaryView === "activity"}
+            aria-controls="panel-recent-activity"
+            onClick={() => setPrimaryView("activity")}
+            className={`relative pb-3 text-[14px] font-semibold transition ${
+              primaryView === "activity"
+                ? "text-[#2B2644] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#2B2644]"
+                : "text-[#667085] hover:text-[#111111]"
+            }`}
           >
-            <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Export</span>
+            Recent Activity
           </button>
-
-          <div ref={menuRef} className="relative">
-            <button
-              type="button"
-              aria-label="Audit options"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="dash-pill px-2.5"
-            >
-              <MoreHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-
-            {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 z-40 mt-2 w-52 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-panel-elevated)] p-2 text-xs shadow-xl"
-              >
-                <div className="px-2 py-1 text-[11px] font-medium text-[var(--text-muted)]">
-                  Time range
-                </div>
-                {(["7d", "30d", "90d"] as AuditSummaryRange[]).map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={range === opt}
-                    onClick={() => {
-                      setRange(opt);
-                      syncUrlParams(activeTab, opt, selectedDocId);
-                      setMenuOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition ${
-                      range === opt
-                        ? "bg-[var(--accent-teal-dim)] text-[var(--accent-teal)]"
-                        : "text-[var(--text-primary)] hover:bg-[var(--bg-panel)]"
-                    }`}
-                  >
-                    <span>
-                      {opt === "7d"
-                        ? "Last 7 days"
-                        : opt === "30d"
-                          ? "Last 30 days"
-                          : "Last 90 days"}
-                    </span>
-                    {range === opt && <span>Active</span>}
-                  </button>
-                ))}
-
-                <div className="my-1.5 border-t border-[var(--border-subtle)]" />
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowChartTable((prev) => !prev);
-                    setMenuOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-panel)]"
-                >
-                  <Table2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>
-                    {showChartTable ? "View as chart" : "View as table"}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
-      {/* Page Header + Integrity Seal */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-[var(--accent-teal)] sm:text-[32px]">
-            Audit Log Overview
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Every action on your documents, recorded in a tamper-evident log.
-          </p>
-        </div>
+      {primaryView === "logs" && (
+        <div
+          role="tabpanel"
+          id="panel-recent-logs"
+          aria-labelledby="tab-recent-logs"
+          className="space-y-5"
+        >
+          <AuditToolbar
+            isAdmin={isAdmin}
+            docs={data.docs}
+            selectedDocId={selectedDocId}
+            activeTab={activeTab}
+            range={range}
+            canExport={visibleRows.length > 0}
+            showCharts={showCharts}
+            showChartTable={showChartTable}
+            onSelectDoc={(next) => {
+              setSelectedDocId(next);
+              syncUrlParams(activeTab, range, next);
+            }}
+            onSelectTab={(nextTab) => {
+              setActiveTab(nextTab);
+              syncUrlParams(nextTab, range, selectedDocId);
+            }}
+            onSelectRange={(nextRange) => {
+              setRange(nextRange);
+              syncUrlParams(activeTab, nextRange, selectedDocId);
+            }}
+            onToggleCharts={() => setShowCharts((prev) => !prev)}
+            onToggleChartTable={() => setShowChartTable((prev) => !prev)}
+            onFocusSearch={() => searchInputRef.current?.focus()}
+            onExportCsv={() => exportAuditRowsCsv(visibleRows, activeTab, range)}
+          />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {isAdmin && (
-            <>
-              {verifyResult && (
-                <div
-                  role={verifyResult.ok ? "status" : "alert"}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium ${
-                    verifyResult.ok
-                      ? "border-[var(--accent-teal)]/45 bg-[var(--accent-teal-dim)] text-[var(--accent-teal)]"
-                      : "border-[var(--accent-red)]/50 bg-[var(--accent-red)]/15 text-[var(--accent-red)]"
-                  }`}
-                >
-                  {verifyResult.ok ? (
-                    <>
-                      <ShieldCheck
-                        size={15}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span className="tabular-nums">
-                        Chain intact: {verifyResult.totalEntries} entries
-                        checked
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldAlert
-                        size={15}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span className="tabular-nums">
-                        Entry #{verifyResult.brokenSeq ?? 0} doesn&apos;t match
-                        the rest of the log
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleVerify}
-                disabled={verifying}
-                className="dash-pill-teal text-xs"
-              >
-                <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>{verifying ? "Checking..." : "Verify chain"}</span>
-              </button>
-            </>
+          {showCharts && (
+            <AuditOverviewCharts
+              summary={data.summary}
+              summaryLoading={data.summaryLoading}
+              range={range}
+              activeTab={activeTab}
+              showChartTable={showChartTable}
+            />
           )}
         </div>
-      </div>
+      )}
 
-      {/* Stat Row */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <KpiSparkCard
-          label="Authorized"
-          value={summary?.totals.allowed ?? 0}
-          sublabel={`Allowed actions in last ${range}`}
-          series={summary?.dailySeries ?? []}
-          valueKey="allowed"
-          calloutCaption="allowed"
-          loading={summaryLoading}
-        />
-
-        <KpiSparkCard
-          label="Protected"
-          value={summary?.totals.protectedDocuments ?? 0}
-          sublabel={`${summary?.totals.activeShares ?? 0} active shares enforced`}
-          series={summary?.dailySeries ?? []}
-          valueKey={activeTab === "alerts" ? "denied" : "allowed"}
-          calloutCaption={activeTab === "alerts" ? "alerts" : "events"}
-          loading={summaryLoading}
-        />
-      </div>
-
-      {/* Wide Chart + Events by type Donut */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <WideAlertsAreaChart
-            title="Alerts"
-            series={summary?.dailySeries ?? []}
-            valueKey="denied"
-            loading={summaryLoading}
-            showTable={showChartTable}
-          />
+      {primaryView === "activity" && (
+        <div
+          role="tabpanel"
+          id="panel-recent-activity"
+          aria-labelledby="tab-recent-activity"
+        >
+          <RecentActivityTimeline rows={allRows} />
         </div>
-        <div>
-          <EventsByTypeDonut
-            byType={
-              summary?.byType ?? {
-                view: 0,
-                download: 0,
-                share: 0,
-                revoke: 0,
-                upload: 0,
-                login: 0,
-                denied: 0,
-              }
-            }
-            loading={summaryLoading}
-          />
-        </div>
-      </div>
+      )}
 
-      {/* Table Section */}
       <AuditTable
         endpoint={endpoint}
         documentId={selectedDocId || undefined}
@@ -507,14 +492,26 @@ export function AuditTrailView({
         isAdmin={isAdmin}
         currentUserEmail={currentUserEmail}
         activeTab={activeTab}
-        brokenSeq={
-          verifyResult && !verifyResult.ok ? verifyResult.brokenSeq : null
-        }
+        brokenSeq={brokenSeq}
+        refreshKey={data.tableRefreshKey}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchInputRef={searchInputRef}
         onFilteredRowsChange={setVisibleRows}
+        onAllRowsChange={setAllRows}
+        showTableSection={primaryView === "logs"}
+        showSessionSection={primaryView === "logs"}
       />
+
+      {showRepairDialog && data.verifyResult && (
+        <RepairChainDialog
+          verifyResult={data.verifyResult}
+          repairing={data.repairing}
+          repairError={data.repairError}
+          onCancel={() => data.setRepairConfirmOpen(false)}
+          onConfirm={() => void data.handleRepair()}
+        />
+      )}
     </div>
   );
 }

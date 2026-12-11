@@ -2,96 +2,115 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
-import { VerifyEmailField } from "@/components/VerifyEmailField";
+import { AuthShell } from "@/components/AuthShell";
 import type { AuthActionState } from "../sign-in/actions";
 import { signUpWithEmail } from "./actions";
+import {
+  SignUpEmailField,
+  SignUpOtpBox,
+  SignUpPasswordSection,
+} from "./SignUpSections";
+import { useSignUpVerification } from "./useSignUpVerification";
 
 const initialState: AuthActionState = { error: null };
 
 export default function SignUpPage() {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction, isCreating] = useActionState(
     signUpWithEmail,
     initialState
   );
+  const v = useSignUpVerification();
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="dash-panel p-8">
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--accent-teal)]">
-          <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>TrustVault</span>
-        </div>
-        <h1 className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
-          Create TrustVault Account
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Register to upload and share documents securely.
-        </p>
-
-        <form action={formAction} className="mt-6 space-y-4">
-          <div>
-            <label
-              htmlFor="name"
-              className="block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Full name
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              required
-              autoComplete="name"
-              className="dash-input mt-1"
-            />
-          </div>
-
-          <VerifyEmailField />
-
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Password (min 8 characters)
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              minLength={8}
-              required
-              autoComplete="new-password"
-              className="dash-input mt-1"
-            />
-          </div>
-
-          {state.error && (
-            <p className="rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
-              {state.error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="dash-pill-teal w-full py-2.5"
-          >
-            {isPending ? "Creating account..." : "Create account"}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-xs text-[var(--text-secondary)]">
+    <AuthShell
+      title="Create TrustVault account"
+      subtitle="Verify your email address and set up your personal vault."
+      footer={
+        <p>
           Already registered?{" "}
           <Link
             href="/auth/sign-in"
-            className="text-[var(--accent-teal)] hover:underline"
+            className="font-semibold text-[#2B2644] hover:underline"
           >
             Sign in
           </Link>
         </p>
-      </div>
-    </main>
+      }
+    >
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          if (!v.emailVerified) {
+            e.preventDefault();
+            v.setVerifyError(
+              "Verify your email address first before creating an account."
+            );
+          }
+        }}
+        className="space-y-4"
+      >
+        <div>
+          <label
+            htmlFor="name"
+            className="block text-[13px] font-medium text-[#111111]"
+          >
+            Full name
+          </label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            value={v.name}
+            onChange={(e) => v.handleNameChange(e.target.value)}
+            autoComplete="name"
+            placeholder="Your full name"
+            className="tv-input mt-1.5"
+          />
+        </div>
+
+        <SignUpEmailField
+          email={v.email}
+          emailVerified={v.emailVerified}
+          codeSent={v.codeSent}
+          isSendingCode={v.isSendingCode}
+          isCheckingCode={v.isCheckingCode}
+          onEmailChange={v.handleEmailChange}
+          onVerifyClick={v.requestVerification}
+        />
+
+        {v.codeSent && !v.emailVerified && (
+          <SignUpOtpBox
+            otp={v.otp}
+            isCheckingCode={v.isCheckingCode}
+            onOtpChange={v.handleOtpChange}
+            onVerifyOtp={v.verifyOtp}
+          />
+        )}
+
+        {v.verifyError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]"
+          >
+            {v.verifyError}
+          </p>
+        )}
+
+        {v.verifyMessage && (
+          <p className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-[12px] text-[#15803D]">
+            {v.verifyMessage}
+          </p>
+        )}
+
+        {v.emailVerified && (
+          <SignUpPasswordSection
+            passwordInputRef={v.passwordInputRef}
+            serverError={state.error}
+            isCreating={isCreating}
+          />
+        )}
+      </form>
+    </AuthShell>
   );
 }

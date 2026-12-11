@@ -40,14 +40,17 @@ vi.mock("@/lib/storage/files", () => ({
 
 import { GET as getDocument } from "@/app/api/documents/[id]/route";
 import { GET as downloadDocument } from "@/app/api/documents/[id]/download/route";
-import { GET as viewDocument } from "@/app/api/documents/[id]/view/route";
+import {
+  GET as getViewDocument,
+  POST as viewDocument,
+} from "@/app/api/documents/[id]/view/route";
 
 describe("View-once permission enforcement", () => {
   beforeEach(() => {
     state.currentUser = null;
   });
 
-  it("allows exactly one /view (200), blocks /download (403), and returns 404 on every subsequent /view", async () => {
+  it("blocks GET prefetch (405), allows one POST /view (200), blocks /download (403), and returns 404 on subsequent /view", async () => {
     const owner = await createTestUser("vo-owner");
     const grantee = await createTestUser("vo-grantee");
 
@@ -89,16 +92,27 @@ describe("View-once permission enforcement", () => {
     );
     expect(dlRes.status).toBe(403);
 
-    // 2. First /view succeeds (200) and atomically revokes the share
-    const firstView = await viewDocument(
+    // 1.5 GET /view must never consume a view-once grant (405 Method Not Allowed)
+    const getRes = await getViewDocument(
       new NextRequest(`http://localhost:3000/api/documents/${doc.id}/view`),
+      { params: Promise.resolve({ id: doc.id }) }
+    );
+    expect(getRes.status).toBe(405);
+
+    // 2. First POST /view succeeds (200) and atomically revokes the share
+    const firstView = await viewDocument(
+      new NextRequest(`http://localhost:3000/api/documents/${doc.id}/view`, {
+        method: "POST",
+      }),
       { params: Promise.resolve({ id: doc.id }) }
     );
     expect(firstView.status).toBe(200);
 
-    // 3. Second /view immediately returns 404
+    // 3. Second POST /view immediately returns 404
     const secondView = await viewDocument(
-      new NextRequest(`http://localhost:3000/api/documents/${doc.id}/view`),
+      new NextRequest(`http://localhost:3000/api/documents/${doc.id}/view`, {
+        method: "POST",
+      }),
       { params: Promise.resolve({ id: doc.id }) }
     );
     expect(secondView.status).toBe(404);

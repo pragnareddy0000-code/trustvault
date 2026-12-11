@@ -73,19 +73,27 @@ export function useLiveSync(
       ? new Set(eventTypesKey.split(",") as LiveEventType[])
       : null;
 
+    const runSafe = (event?: LiveEventPayload) => {
+      try {
+        void Promise.resolve(onSyncRef.current(event)).catch(() => {});
+      } catch {
+        // Ignore synchronous errors from background sync callbacks
+      }
+    };
+
     const handleEvent = (event: LiveEventPayload) => {
       if (allowedTypes && !allowedTypes.has(event.type)) return;
       if (documentId && event.documentId && event.documentId !== documentId) {
         return;
       }
-      void onSyncRef.current(event);
+      runSafe(event);
     };
 
     const unsubscribe = ctx ? ctx.subscribe(handleEvent) : () => {};
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
-        void onSyncRef.current();
+        runSafe();
       }
     };
 
@@ -96,7 +104,7 @@ export function useLiveSync(
       intervalMs > 0
         ? setInterval(() => {
             if (document.visibilityState === "visible") {
-              void onSyncRef.current();
+              runSafe();
             }
           }, intervalMs)
         : null;

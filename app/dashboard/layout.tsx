@@ -5,7 +5,9 @@ import { requireUser } from "@/lib/auth/current-user";
 import { auth } from "@/lib/auth/server";
 import { ForbiddenError } from "@/lib/authz/errors";
 
-async function signOutAction() {
+export const dynamic = "force-dynamic";
+
+async function signOutAction(): Promise<{ error?: string } | void> {
   "use server";
   try {
     const user = await requireUser();
@@ -21,7 +23,14 @@ async function signOutAction() {
   } catch (err) {
     console.error("[TrustVault] Failed to record logout audit event:", err);
   }
-  await auth.signOut();
+
+  try {
+    await auth.signOut();
+  } catch (err) {
+    console.error("[TrustVault] Sign out failed:", err);
+    return { error: "Could not sign out. Please try again." };
+  }
+
   redirect("/auth/sign-in");
 }
 
@@ -42,6 +51,7 @@ export default async function DashboardLayout({
 
   return (
     <AppShell
+      userId={user.id}
       userName={user.name}
       userEmail={user.email}
       userRole={user.role}

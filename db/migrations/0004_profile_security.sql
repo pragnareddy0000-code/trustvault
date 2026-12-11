@@ -5,33 +5,41 @@ DO $$
 DECLARE
   con RECORD;
 BEGIN
-  FOR con IN
-    SELECT conname
+  IF NOT EXISTS (
+    SELECT 1
       FROM pg_constraint
      WHERE conrelid = 'public.audit_log'::regclass
        AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%action%'
-  LOOP
-    EXECUTE format('ALTER TABLE audit_log DROP CONSTRAINT %I', con.conname);
-  END LOOP;
+       AND pg_get_constraintdef(oid) LIKE '%sessions_revoked%'
+  ) THEN
+    FOR con IN
+      SELECT conname
+        FROM pg_constraint
+       WHERE conrelid = 'public.audit_log'::regclass
+         AND contype = 'c'
+         AND pg_get_constraintdef(oid) LIKE '%action%'
+    LOOP
+      EXECUTE format('ALTER TABLE audit_log DROP CONSTRAINT %I', con.conname);
+    END LOOP;
 
-  ALTER TABLE audit_log
-    ADD CONSTRAINT audit_log_action_check
-    CHECK (
-      action IN (
-        'login',
-        'login_failed',
-        'upload',
-        'view',
-        'download',
-        'share',
-        'revoke',
-        'delete',
-        'access_denied',
-        'password_changed',
-        'sessions_revoked'
-      )
-    );
+    ALTER TABLE audit_log
+      ADD CONSTRAINT audit_log_action_check
+      CHECK (
+        action IN (
+          'login',
+          'login_failed',
+          'upload',
+          'view',
+          'download',
+          'share',
+          'revoke',
+          'delete',
+          'access_denied',
+          'password_changed',
+          'sessions_revoked'
+        )
+      );
+  END IF;
 END
 $$;
 

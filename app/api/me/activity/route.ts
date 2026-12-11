@@ -6,7 +6,7 @@ import { meActivityQuerySchema } from "@/lib/validation/schemas";
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireUser();
+    const user = await requireUser({ recordLoginAudit: false });
     const parsed = meActivityQuerySchema.parse({
       limit: req.nextUrl.searchParams.get("limit") ?? undefined,
     });

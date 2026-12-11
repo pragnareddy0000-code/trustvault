@@ -8,8 +8,8 @@ const documentPageCsp = [
   "img-src 'self' data: blob:",
   "font-src 'self' data: blob:",
   "connect-src 'self'",
-  "frame-src 'self'",
-  "object-src 'self'",
+  "frame-src 'self' blob:",
+  "object-src 'self' blob:",
   "base-uri 'none'",
   "form-action 'self'",
 ].join("; ");

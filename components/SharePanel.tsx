@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Share2 } from "lucide-react";
 import {
   useBroadcastLiveEvent,
   useLiveSync,
 } from "@/components/RealtimeProvider";
+import { ShareGrantForm, ShareListRow } from "./SharePanelParts";
 
 export type SharePermission = "view" | "view_once" | "download";
 export type ShareStatus = "active" | "expired" | "revoked";
@@ -53,36 +53,6 @@ function resolveExpiryIso(
   return new Date(Date.now() + PRESET_OFFSETS_MS[preset]).toISOString();
 }
 
-function formatRemainingTime(expiresAtIso: string, nowMs: number): string {
-  const diffMs = new Date(expiresAtIso).getTime() - nowMs;
-  if (diffMs <= 0) return "Expired";
-
-  const totalMinutes = Math.floor(diffMs / 60_000);
-  if (totalMinutes < 1) {
-    const secs = Math.max(1, Math.ceil(diffMs / 1000));
-    return `Expires in ${secs} s`;
-  }
-
-  const days = Math.floor(totalMinutes / (24 * 60));
-  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
-  const mins = totalMinutes % 60;
-
-  if (days >= 7) {
-    return `Expires on ${new Date(expiresAtIso).toLocaleString()}`;
-  }
-  if (days > 0) {
-    return hours > 0
-      ? `Expires in ${days} d ${hours} h`
-      : `Expires in ${days} d`;
-  }
-  if (hours > 0) {
-    return mins > 0
-      ? `Expires in ${hours} h ${mins} min`
-      : `Expires in ${hours} h`;
-  }
-  return `Expires in ${mins} min`;
-}
-
 function deriveShareStatus(item: ShareItem, nowMs: number): ShareStatus {
   if (item.revokedAt || item.status === "revoked") return "revoked";
   if (item.expiresAt && new Date(item.expiresAt).getTime() <= nowMs) {
@@ -94,13 +64,18 @@ function deriveShareStatus(item: ShareItem, nowMs: number): ShareStatus {
 export function SharePanel({
   documentId,
   initialShares,
+  fetchOnMount = false,
+  embedded = false,
   onChanged,
 }: {
   documentId: string;
   initialShares: ShareItem[];
+  fetchOnMount?: boolean;
+  embedded?: boolean;
   onChanged?: () => void;
 }) {
   const [liveShares, setLiveShares] = useState<ShareItem[] | null>(null);
+  const [loadingShares, setLoadingShares] = useState(fetchOnMount);
   const shares = liveShares ?? initialShares;
 
   const [email, setEmail] = useState("");
@@ -126,14 +101,37 @@ export function SharePanel({
   }, []);
 
   const fetchSharesOnly = useCallback(async () => {
-    const res = await fetch(`/api/documents/${documentId}/shares`, {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setLiveShares(data.shares ?? []);
+    try {
+      const res = await fetch(`/api/documents/${documentId}/shares`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLiveShares(data.shares ?? []);
+      }
+    } finally {
+      setLoadingShares(false);
     }
   }, [documentId]);
+
+  useEffect(() => {
+    if (!fetchOnMount) return;
+    let active = true;
+    fetch(`/api/documents/${documentId}/shares`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          setLiveShares(data.shares ?? []);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingShares(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [documentId, fetchOnMount]);
 
   useLiveSync(fetchSharesOnly, {
     documentId,
@@ -163,11 +161,15 @@ export function SharePanel({
     }
   }
 
-  function openExpiryEditor(item: ShareItem, defaultPreset: ExpiryPreset) {
+  function handleToggleEditor(item: ShareItem, status: ShareStatus) {
+    if (editingShareId === item.id) {
+      setEditingShareId(null);
+      return;
+    }
     const now = new Date();
     setMinDateTimeLocal(toDateTimeLocalValue(now));
     setEditingShareId(item.id);
-    setEditPreset(defaultPreset);
+    setEditPreset(status === "expired" ? "1d" : "1h");
     if (item.expiresAt && new Date(item.expiresAt).getTime() > now.getTime()) {
       setEditCustomExpiry(toDateTimeLocalValue(new Date(item.expiresAt)));
     } else {
@@ -294,256 +296,92 @@ export function SharePanel({
     }
   }
 
+  const activeOrExpiredShares = shares.filter(
+    (s) => deriveShareStatus(s, nowMs) !== "revoked"
+  );
+
   return (
-    <div className="dash-panel p-5">
-      <h3 className="text-base font-semibold text-[var(--text-primary)]">
-        Access &amp; Sharing
-      </h3>
-      <p className="mt-1 text-xs text-[var(--text-secondary)]">
-        Grant access to registered TrustVault users with an optional expiry.
-        Revoking or expiring stops access immediately.
-      </p>
+    <div className={embedded ? "" : "tv-card p-6"}>
+      {!embedded && (
+        <>
+          <h3 className="text-[16px] font-semibold text-[#111111]">
+            Access &amp; Sharing
+          </h3>
+          <p className="mt-1 text-[13px] text-[#667085]">
+            Grant access to registered TrustVault users with an optional expiry.
+            Revoking or expiring stops access immediately.
+          </p>
+        </>
+      )}
 
-      <form onSubmit={handleGrant} className="mt-4 flex flex-wrap gap-3">
-        <input
-          type="email"
-          required
-          aria-label="Recipient email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="colleague@example.com"
-          className="dash-input min-w-[200px] flex-1"
-        />
-        <select
-          aria-label="Share permission"
-          value={permission}
-          onChange={(e) => setPermission(e.target.value as SharePermission)}
-          className="dash-input w-auto"
-        >
-          <option value="view">View only</option>
-          <option value="view_once">View once</option>
-          <option value="download">View + Download</option>
-        </select>
+      {embedded && (
+        <p className="text-[13px] text-[#667085]">
+          Grant access to registered TrustVault users with an optional expiry.
+          Revoking or expiring stops access immediately.
+        </p>
+      )}
 
-        <select
-          aria-label="Expires"
-          value={expiresPreset}
-          onChange={(e) => handlePresetChange(e.target.value as ExpiryPreset)}
-          className="dash-input w-auto"
-        >
-          <option value="never">Expires: Never</option>
-          <option value="1h">Expires: 1 hour</option>
-          <option value="1d">Expires: 1 day</option>
-          <option value="7d">Expires: 7 days</option>
-          <option value="30d">Expires: 30 days</option>
-          <option value="custom">Expires: Custom date &amp; time</option>
-        </select>
-
-        {expiresPreset === "custom" && (
-          <input
-            type="datetime-local"
-            required
-            aria-label="Custom expiry date and time"
-            min={minDateTimeLocal}
-            value={customExpiry}
-            onChange={(e) => setCustomExpiry(e.target.value)}
-            className="dash-input w-auto"
-          />
-        )}
-
-        <button type="submit" disabled={busy} className="dash-pill-teal text-xs">
-          <Share2 size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Share</span>
-        </button>
-      </form>
+      <ShareGrantForm
+        email={email}
+        permission={permission}
+        expiresPreset={expiresPreset}
+        customExpiry={customExpiry}
+        minDateTimeLocal={minDateTimeLocal}
+        busy={busy}
+        onEmailChange={setEmail}
+        onPermissionChange={setPermission}
+        onPresetChange={handlePresetChange}
+        onCustomExpiryChange={setCustomExpiry}
+        onSubmit={handleGrant}
+      />
 
       {error && (
-        <p className="mt-3 rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]"
+        >
           {error}
         </p>
       )}
 
-      <div className="mt-5 space-y-2">
-        {(() => {
-          const activeOrExpiredShares = shares.filter(
-            (s) => deriveShareStatus(s, nowMs) !== "revoked"
-          );
-          if (activeOrExpiredShares.length === 0) {
-            return (
-              <p className="text-xs text-[var(--text-muted)]">
-                No active or expired shares (private to owner). Revoked shares
-                are recorded in the Audit log.
-              </p>
-            );
-          }
-
-          return activeOrExpiredShares.map((s) => {
-            const status = deriveShareStatus(s, nowMs);
-            const isEditingThis = editingShareId === s.id;
-
-            return (
-              <div
-                key={s.id}
-                className="space-y-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-panel-elevated)]/60 px-3.5 py-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-[var(--text-primary)]">
-                        {s.granteeEmail}
-                      </span>
-
-                      {status === "active" && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-teal-dim)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-teal)]">
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-[var(--accent-teal)]"
-                          />
-                          Active
-                        </span>
-                      )}
-                      {status === "expired" && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-amber)]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-amber)]">
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-[var(--accent-amber)]"
-                          />
-                          Expired
-                        </span>
-                      )}
-                      {status === "revoked" && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-red)]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-red)]">
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-[var(--accent-red)]"
-                          />
-                          Revoked
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="tabular-nums mt-0.5 text-xs text-[var(--text-secondary)]">
-                      Granted {new Date(s.createdAt).toLocaleString()}
-                      {status === "active" && s.expiresAt && (
-                        <>
-                          {" · "}
-                          <span title={new Date(s.expiresAt).toLocaleString()}>
-                            {formatRemainingTime(s.expiresAt, nowMs)}
-                          </span>
-                        </>
-                      )}
-                      {status === "active" && !s.expiresAt && " · No expiry"}
-                      {status === "expired" && s.expiresAt && (
-                        <>
-                          {" · Expired "}
-                          {new Date(s.expiresAt).toLocaleString()}
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {status !== "revoked" && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label={`Permission for ${s.granteeEmail}`}
-                        value={s.permission}
-                        disabled={busy}
-                        onChange={(e) =>
-                          handleChangePermission(
-                            s.id,
-                            e.target.value as SharePermission
-                          )
-                        }
-                        className="dash-input w-auto py-1 text-xs"
-                      >
-                        <option value="view">View only</option>
-                        <option value="view_once">View once</option>
-                        <option value="download">Download</option>
-                      </select>
-
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          isEditingThis
-                            ? setEditingShareId(null)
-                            : openExpiryEditor(
-                                s,
-                                status === "expired" ? "1d" : "1h"
-                              )
-                        }
-                        className="dash-pill text-xs"
-                      >
-                        {status === "expired" ? "Extend" : "Change expiry"}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleRevoke(s.id)}
-                        className="dash-pill border-[var(--accent-red)]/40 text-xs text-[var(--accent-red)] hover:border-[var(--accent-red)]"
-                      >
-                        Revoke
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {isEditingThis && status !== "revoked" && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2">
-                    <select
-                      aria-label={`Updated expiry for ${s.granteeEmail}`}
-                      value={editPreset}
-                      onChange={(e) => {
-                        const next = e.target.value as ExpiryPreset;
-                        setEditPreset(next);
-                        if (next === "custom") {
-                          setMinDateTimeLocal(toDateTimeLocalValue(new Date()));
-                        }
-                      }}
-                      className="dash-input w-auto py-1 text-xs"
-                    >
-                      <option value="never">Never (remove expiry)</option>
-                      <option value="1h">1 hour from now</option>
-                      <option value="1d">1 day from now</option>
-                      <option value="7d">7 days from now</option>
-                      <option value="30d">30 days from now</option>
-                      <option value="custom">Custom date &amp; time</option>
-                    </select>
-
-                    {editPreset === "custom" && (
-                      <input
-                        type="datetime-local"
-                        aria-label={`Custom expiry for ${s.granteeEmail}`}
-                        min={minDateTimeLocal}
-                        value={editCustomExpiry}
-                        onChange={(e) => setEditCustomExpiry(e.target.value)}
-                        className="dash-input w-auto py-1 text-xs"
-                      />
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleSaveExpiry(s.id)}
-                      className="dash-pill-teal text-xs"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setEditingShareId(null)}
-                      className="dash-pill text-xs"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          });
-        })()}
+      <div className="mt-5 space-y-2.5">
+        {loadingShares ? (
+          <div className="space-y-2">
+            <div className="h-14 animate-pulse rounded-xl bg-[#F3F4F6]" />
+            <div className="h-14 animate-pulse rounded-xl bg-[#F3F4F6]" />
+          </div>
+        ) : activeOrExpiredShares.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#F9FAFB] px-4 py-4 text-[13px] text-[#667085]">
+            No active or expired shares (private to owner). Revoked shares are
+            recorded in Audit Logs.
+          </p>
+        ) : (
+          activeOrExpiredShares.map((item) => (
+            <ShareListRow
+              key={item.id}
+              item={item}
+              status={deriveShareStatus(item, nowMs)}
+              nowMs={nowMs}
+              busy={busy}
+              isEditing={editingShareId === item.id}
+              editPreset={editPreset}
+              editCustomExpiry={editCustomExpiry}
+              minDateTimeLocal={minDateTimeLocal}
+              onChangePermission={handleChangePermission}
+              onToggleEditor={handleToggleEditor}
+              onRevoke={handleRevoke}
+              onEditPresetChange={(next) => {
+                setEditPreset(next);
+                if (next === "custom") {
+                  setMinDateTimeLocal(toDateTimeLocalValue(new Date()));
+                }
+              }}
+              onEditCustomExpiryChange={setEditCustomExpiry}
+              onSaveExpiry={handleSaveExpiry}
+              onCancelEdit={() => setEditingShareId(null)}
+            />
+          ))
+        )}
       </div>
     </div>
   );

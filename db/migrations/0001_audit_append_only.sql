@@ -62,15 +62,16 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 DECLARE
+  v_last_seq BIGINT;
   v_prev_hash TEXT;
   v_created_at_utc TEXT;
   v_payload TEXT;
 BEGIN
-  -- Serialize chain linking across concurrent transactions
+  -- Serialize sequence assignment and hash-chain linking across concurrent transactions
   PERFORM pg_advisory_xact_lock(948271625);
 
-  SELECT entry_hash
-    INTO v_prev_hash
+  SELECT seq, entry_hash
+    INTO v_last_seq, v_prev_hash
     FROM audit_log
    ORDER BY seq DESC
    LIMIT 1;
@@ -79,7 +80,8 @@ BEGIN
     v_prev_hash := repeat('0', 64);
   END IF;
 
-  NEW.seq := COALESCE(NEW.seq, nextval('audit_log_seq_seq'));
+  NEW.seq := COALESCE(v_last_seq, 0) + 1;
+
   NEW.created_at := COALESCE(NEW.created_at, clock_timestamp());
   NEW.metadata := COALESCE(NEW.metadata, '{}'::jsonb);
   NEW.prev_hash := v_prev_hash;
@@ -107,6 +109,8 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_audit_log_hash_chain ON audit_log;
+DROP FUNCTION IF EXISTS audit_log_hash_chain();
 DROP TRIGGER IF EXISTS trg_audit_log_chain_insert ON audit_log;
 CREATE TRIGGER trg_audit_log_chain_insert
   BEFORE INSERT ON audit_log

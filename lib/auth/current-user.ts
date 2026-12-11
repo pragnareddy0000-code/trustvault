@@ -39,6 +39,7 @@ export async function syncProfileAndAuditLogin(input: {
   name?: string | null;
   sessionId?: string | null;
   source?: string;
+  recordLoginAudit?: boolean;
 }): Promise<UserRole> {
   const normalizedEmail = input.email.trim().toLowerCase();
 
@@ -97,7 +98,7 @@ export async function syncProfileAndAuditLogin(input: {
       throw err;
     }
 
-    if (input.sessionId) {
+    if (input.sessionId && input.recordLoginAudit !== false) {
       const inserted = await tx
         .insert(sessionSeen)
         .values({
@@ -129,7 +130,10 @@ export async function syncProfileAndAuditLogin(input: {
  * their authoritative role from `profiles.role` in Postgres.
  * Throws UnauthorizedError (401) if no valid session exists.
  */
-export async function requireUser(): Promise<AuthenticatedUser> {
+export async function requireUser(options?: {
+  recordLoginAudit?: boolean;
+}): Promise<AuthenticatedUser> {
+  const shouldAuditLogin = options?.recordLoginAudit !== false;
   // Bypass @neon/auth's local 300s cookie cache so revoked sessions fail immediately.
   const result = await auth.getSession({
     query: { disableCookieCache: "true" as unknown as boolean },
@@ -166,10 +170,11 @@ export async function requireUser(): Promise<AuthenticatedUser> {
       name,
       sessionId,
       source: "auto_sync",
+      recordLoginAudit: shouldAuditLogin,
     });
   } else {
     role = existing[0].role === "admin" ? "admin" : "user";
-    if (sessionId) {
+    if (shouldAuditLogin && sessionId) {
       const seen = await db
         .select({ sessionId: sessionSeen.sessionId })
         .from(sessionSeen)
@@ -182,6 +187,7 @@ export async function requireUser(): Promise<AuthenticatedUser> {
           name,
           sessionId,
           source: "session_seen",
+          recordLoginAudit: true,
         });
       }
     }

@@ -42,6 +42,7 @@ export const auditFilterQuerySchema = paginationQuerySchema.extend({
       "access_denied",
       "password_changed",
       "sessions_revoked",
+      "audit_repaired",
     ])
     .optional(),
   documentId: z.string().uuid().optional(),

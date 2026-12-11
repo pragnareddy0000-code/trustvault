@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = [
   "access_denied",
   "password_changed",
   "sessions_revoked",
+  "audit_repaired",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

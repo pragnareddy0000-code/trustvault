@@ -3,6 +3,7 @@ import {
   text,
   uuid,
   integer,
+  bigint,
   bigserial,
   jsonb,
   timestamp,
@@ -140,6 +141,31 @@ export const passwordChangeAttempts = pgTable(
     ),
   ]
 );
+
+export const pendingSignups = pgTable("pending_signups", {
+  email: text("email").primaryKey(),
+  encryptedPayload: text("encrypted_payload").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const auditCheckpoints = pgTable("audit_checkpoints", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  anchoredSeq: bigint("anchored_seq", { mode: "number" }).notNull(),
+  anchoredHash: text("anchored_hash").notNull(),
+  previousBrokenSeq: bigint("previous_broken_seq", { mode: "number" }),
+  previousReason: text("previous_reason"),
+  repairedById: text("repaired_by_id").references(() => profiles.id),
+  repairedByEmail: text("repaired_by_email"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 export type ProfileRow = typeof profiles.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;

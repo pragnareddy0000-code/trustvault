@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { VerifyEmailField } from "@/components/VerifyEmailField";
 import {
   sendVerificationEmailAction,
@@ -14,6 +15,153 @@ const initialOtpState: VerifyOtpState = {
   error: null,
   verified: false,
 };
+
+function getInitialSendState(params: {
+  defaultEmail: string;
+  initialSent: boolean;
+  initialMethod: "otp" | "link";
+  initialSendError: string | null;
+}): SendVerificationState {
+  if (!params.initialSent) {
+    return {
+      error: params.initialSendError,
+      success: null,
+      sentEmail: undefined,
+    };
+  }
+  return {
+    error: params.initialSendError,
+    success:
+      params.initialMethod === "link"
+        ? "A verification link has been sent to your email."
+        : "A 6-digit verification code (OTP) has been sent to your email.",
+    sentEmail: params.defaultEmail,
+  };
+}
+
+function VerifiedSuccessCard() {
+  return (
+    <AuthShell
+      title="Email verified"
+      subtitle="Your email address has been verified. You can now sign in to TrustVault."
+    >
+      <Link href="/auth/sign-in" className="tv-btn-primary w-full">
+        Sign in to TrustVault
+      </Link>
+    </AuthShell>
+  );
+}
+
+function SendVerificationCodeForm({
+  email,
+  onEmailChange,
+  sendAction,
+  sendState,
+  isSending,
+}: {
+  email: string;
+  onEmailChange: (next: string) => void;
+  sendAction: (payload: FormData) => void;
+  sendState: SendVerificationState;
+  isSending: boolean;
+}) {
+  const buttonLabel = isSending
+    ? "Sending..."
+    : sendState.success
+      ? "Resend verification code"
+      : "Send verification code";
+
+  return (
+    <form action={sendAction} className="space-y-4">
+      <VerifyEmailField
+        value={email}
+        onEmailChange={onEmailChange}
+        showInboxLink={false}
+      />
+
+      {sendState.error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]"
+        >
+          {sendState.error}
+        </p>
+      )}
+
+      {sendState.success && (
+        <p className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-[12px] text-[#15803D]">
+          {sendState.success}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={isSending}
+        className="tv-btn-primary w-full"
+      >
+        {buttonLabel}
+      </button>
+    </form>
+  );
+}
+
+function OtpCodeConfirmForm({
+  targetEmail,
+  otpAction,
+  otpError,
+  isVerifyingOtp,
+}: {
+  targetEmail: string;
+  otpAction: (payload: FormData) => void;
+  otpError: string | null;
+  isVerifyingOtp: boolean;
+}) {
+  return (
+    <>
+      <div className="my-6 border-t border-[#E5E7EB]" />
+
+      <form action={otpAction} className="space-y-4">
+        <input type="hidden" name="email" value={targetEmail} />
+
+        <div>
+          <label
+            htmlFor="otp"
+            className="block text-[13px] font-medium text-[#111111]"
+          >
+            Paste your verification code
+          </label>
+          <input
+            id="otp"
+            name="otp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            placeholder="Paste the 6-digit code from your email"
+            className="tv-input mt-1.5 font-mono tracking-widest"
+          />
+        </div>
+
+        {otpError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]"
+          >
+            {otpError}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={isVerifyingOtp}
+          className="tv-btn-secondary w-full"
+        >
+          {isVerifyingOtp ? "Verifying code..." : "Verify code"}
+        </button>
+      </form>
+    </>
+  );
+}
 
 export function VerifyEmailForm({
   defaultEmail,
@@ -35,15 +183,12 @@ export function VerifyEmailForm({
   const [email, setEmail] = useState(defaultEmail);
   const [sendState, sendAction, isSending] = useActionState(
     sendVerificationEmailAction,
-    {
-      error: initialSendError,
-      success: initialSent
-        ? initialMethod === "link"
-          ? "A verification link has been sent to your email."
-          : "A 6-digit verification code (OTP) has been sent to your email."
-        : null,
-      sentEmail: initialSent ? defaultEmail : undefined,
-    } satisfies SendVerificationState
+    getInitialSendState({
+      defaultEmail,
+      initialSent,
+      initialMethod,
+      initialSendError,
+    })
   );
   const [otpState, otpAction, isVerifyingOtp] = useActionState(
     verifyEmailCodeAction,
@@ -55,138 +200,58 @@ export function VerifyEmailForm({
     otpState.verified;
 
   if (isVerified) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-        <div className="dash-panel p-8">
-          <h1 className="text-2xl font-bold text-[var(--accent-teal)]">
-            Email verified
-          </h1>
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Your email address has been verified on the backend. You can now
-            sign in to TrustVault.
-          </p>
-          <div className="mt-6 flex flex-col gap-2.5">
-            <Link href="/auth/sign-in" className="dash-pill-teal w-full py-2.5">
-              Sign in to TrustVault
-            </Link>
-          </div>
-        </div>
-      </main>
-    );
+    return <VerifiedSuccessCard />;
   }
 
+  const showOtpForm = Boolean(sendState.success || defaultEmail);
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="dash-panel p-8">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-          Verify email address
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Mailbox ownership is verified by the backend via OTP before accessing
-          TrustVault.
-        </p>
-
-        {tokenVerification.attempted && tokenVerification.error && (
-          <p className="mt-4 rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
-            Verification link failed: {tokenVerification.error}
-          </p>
-        )}
-
-        <form action={sendAction} className="mt-6 space-y-4">
-          <VerifyEmailField
-            value={email}
-            onEmailChange={setEmail}
-            showInboxLink={false}
-          />
-
-          {sendState.error && (
-            <p className="rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
-              {sendState.error}
-            </p>
-          )}
-
-          {sendState.success && (
-            <p className="rounded-[10px] border border-[var(--accent-teal)]/40 bg-[var(--accent-teal-dim)] px-3 py-2 text-xs text-[var(--accent-teal)]">
-              {sendState.success}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isSending}
-            className="dash-pill-teal w-full py-2.5"
-          >
-            {isSending
-              ? "Sending..."
-              : sendState.success
-                ? "Resend verification code"
-                : "Send verification code"}
-          </button>
-        </form>
-
-        {(sendState.success || Boolean(defaultEmail)) && (
-          <>
-            <div className="my-6 border-t border-[var(--border-subtle)]" />
-
-            <form action={otpAction} className="space-y-4">
-              <input
-                type="hidden"
-                name="email"
-                value={sendState.sentEmail || email}
-              />
-
-              <div>
-                <label
-                  htmlFor="otp"
-                  className="block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Paste your verification code
-                </label>
-                <input
-                  id="otp"
-                  name="otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  placeholder="Paste the 6-digit code from your email"
-                  className="dash-input mt-1 font-mono tracking-widest"
-                />
-              </div>
-
-              {otpState.error && (
-                <p className="rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
-                  {otpState.error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={isVerifyingOtp}
-                className="dash-pill w-full py-2.5 text-[var(--accent-teal)]"
-              >
-                {isVerifyingOtp ? "Verifying code..." : "Verify code"}
-              </button>
-            </form>
-          </>
-        )}
-
-        <p className="mt-6 text-center text-xs text-[var(--text-secondary)]">
+    <AuthShell
+      title="Verify email address"
+      subtitle="Verify your mailbox via 6-digit OTP before accessing TrustVault."
+      footer={
+        <p>
           <Link
             href="/auth/sign-in"
-            className="text-[var(--accent-teal)] hover:underline"
+            className="font-semibold text-[#2B2644] hover:underline"
           >
             Back to Sign in
           </Link>{" "}
           ·{" "}
           <Link
             href="/auth/sign-up"
-            className="text-[var(--accent-teal)] hover:underline"
+            className="font-semibold text-[#2B2644] hover:underline"
           >
             Create account
           </Link>
         </p>
-      </div>
-    </main>
+      }
+    >
+      {tokenVerification.attempted && tokenVerification.error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]"
+        >
+          Verification link failed: {tokenVerification.error}
+        </p>
+      )}
+
+      <SendVerificationCodeForm
+        email={email}
+        onEmailChange={setEmail}
+        sendAction={sendAction}
+        sendState={sendState}
+        isSending={isSending}
+      />
+
+      {showOtpForm && (
+        <OtpCodeConfirmForm
+          targetEmail={sendState.sentEmail || email}
+          otpAction={otpAction}
+          otpError={otpState.error}
+          isVerifyingOtp={isVerifyingOtp}
+        />
+      )}
+    </AuthShell>
   );
 }

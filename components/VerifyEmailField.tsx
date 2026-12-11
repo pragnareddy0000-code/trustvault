@@ -64,7 +64,7 @@ export function VerifyEmailField({
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor="email"
-          className="block text-xs font-medium text-[var(--text-secondary)]"
+          className="block text-[13px] font-medium text-[#111111]"
         >
           Email
         </label>
@@ -73,9 +73,9 @@ export function VerifyEmailField({
             type="button"
             onClick={handleCheckClick}
             disabled={checking}
-            className="text-xs font-medium text-[var(--accent-teal)] hover:underline disabled:opacity-50"
+            className="text-[12px] font-semibold text-[#2B2644] hover:underline disabled:opacity-50"
           >
-            {checking ? "Checking..." : "Check email"}
+            {checking ? "Checking..." : "Verify email"}
           </button>
         )}
       </div>
@@ -101,17 +101,17 @@ export function VerifyEmailField({
         }}
         autoComplete="email"
         placeholder="you@example.com"
-        className="dash-input mt-1"
+        className="tv-input mt-1.5"
       />
 
       {errorMsg && (
-        <p className="mt-2 rounded-[10px] border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 px-3 py-2 text-xs text-[var(--accent-red)]">
+        <p className="mt-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]">
           {errorMsg}
         </p>
       )}
 
       {statusMsg && (
-        <p className="mt-2 rounded-[10px] border border-[var(--accent-teal)]/40 bg-[var(--accent-teal-dim)] px-3 py-2 text-xs text-[var(--accent-teal)]">
+        <p className="mt-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-[12px] text-[#15803D]">
           {statusMsg}
         </p>
       )}

@@ -6,7 +6,7 @@ import { auditSummaryQuerySchema } from "@/lib/validation/schemas";
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireUser();
+    const user = await requireUser({ recordLoginAudit: false });
 
     const parsed = auditSummaryQuerySchema.parse({
       range: req.nextUrl.searchParams.get("range") ?? undefined,

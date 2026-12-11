@@ -6,8 +6,14 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts"],
     setupFiles: ["./tests/setup-env.ts"],
+    fileParallelism: false,
     testTimeout: 30000,
     hookTimeout: 30000,
+    server: {
+      deps: {
+        inline: ["@neon/auth"],
+      },
+    },
   },
   resolve: {
     alias: {

@@ -285,6 +285,8 @@ function summarizeSafeActivity(
         ? "Signed out all other devices"
         : "Signed out a device session";
     }
+    case "audit_repaired":
+      return "Repaired audit integrity chain";
     default:
       return "Account activity";
   }

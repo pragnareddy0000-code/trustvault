@@ -1,5 +1,6 @@
 import { Pool, type PoolClient } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { HttpError } from "@/lib/authz/errors";
 import * as schema from "./schema";
 
 const globalForDb = globalThis as unknown as {
@@ -71,13 +72,21 @@ interface PgLikeError {
 }
 
 export function extractDbErrorDetails(err: unknown): PgLikeError | null {
-  if (!err || typeof err !== "object") return null;
+  if (!err || typeof err !== "object" || err instanceof HttpError) return null;
   const record = err as { cause?: unknown; code?: unknown; message?: unknown };
   const target =
     record.cause && typeof record.cause === "object"
       ? (record.cause as PgLikeError)
       : (record as PgLikeError);
-  if (typeof target.code === "string" || typeof target.detail === "string") {
+  if (target instanceof HttpError) return null;
+  const hasSqlState =
+    typeof target.code === "string" && /^[0-9A-Z]{5}$/.test(target.code);
+  if (
+    hasSqlState ||
+    typeof target.detail === "string" ||
+    typeof target.constraint === "string" ||
+    typeof target.table === "string"
+  ) {
     return target;
   }
   return null;
@@ -90,6 +99,9 @@ export async function withTransaction<T>(
   try {
     return await instance.transaction(async (tx) => fn(tx));
   } catch (err) {
+    if (err instanceof HttpError) {
+      throw err;
+    }
     const pgErr = extractDbErrorDetails(err);
     if (pgErr) {
       console.error("[TrustVault] Database error:", {
