@@ -4,6 +4,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Download,
   Eye,
@@ -29,7 +31,6 @@ import {
 } from "@/components/AuditCharts";
 import { AuditTable, type UnifiedAuditRow } from "@/components/AuditTable";
 import type {
-  AuditDashboardTab,
   AuditSummaryRange,
   AuditSummaryResult,
 } from "@/lib/audit/summary";
@@ -44,6 +45,8 @@ import {
   useAuditTrailData,
   type OwnedDocOption,
 } from "./useAuditTrailData";
+
+const ACTIVITY_PER_PAGE = 10;
 
 const EMPTY_BY_TYPE = {
   view: 0,
@@ -70,20 +73,17 @@ function AuditOverviewCharts({
   summary,
   summaryLoading,
   range,
-  activeTab,
   showChartTable,
 }: {
   summary: AuditSummaryResult | null;
   summaryLoading: boolean;
   range: AuditSummaryRange;
-  activeTab: AuditDashboardTab;
   showChartTable: boolean;
 }) {
   const series = summary?.dailySeries ?? [];
   const allowedTotal = summary?.totals.allowed ?? 0;
   const protectedDocs = summary?.totals.protectedDocuments ?? 0;
   const activeShares = summary?.totals.activeShares ?? 0;
-  const isAlertsTab = activeTab === "alerts";
 
   return (
     <div className="space-y-4">
@@ -103,8 +103,8 @@ function AuditOverviewCharts({
           value={protectedDocs}
           sublabel={`${activeShares} active shares enforced`}
           series={series}
-          valueKey={isAlertsTab ? "denied" : "allowed"}
-          calloutCaption={isAlertsTab ? "alerts" : "events"}
+          valueKey="allowed"
+          calloutCaption="events"
           loading={summaryLoading}
         />
       </div>
@@ -162,6 +162,16 @@ function getDateGroupLabel(iso: string): "Today" | "Yesterday" | "Earlier" {
 }
 
 function RecentActivityTimeline({ rows }: { rows: UnifiedAuditRow[] }) {
+  const [page, setPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / ACTIVITY_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * ACTIVITY_PER_PAGE;
+  const pagedRows = useMemo(
+    () => rows.slice(startIndex, startIndex + ACTIVITY_PER_PAGE),
+    [rows, startIndex]
+  );
+
   const grouped = useMemo(() => {
     const groups: Record<"Today" | "Yesterday" | "Earlier", UnifiedAuditRow[]> =
       {
@@ -169,11 +179,11 @@ function RecentActivityTimeline({ rows }: { rows: UnifiedAuditRow[] }) {
         Yesterday: [],
         Earlier: [],
       };
-    for (const row of rows) {
+    for (const row of pagedRows) {
       groups[getDateGroupLabel(row.timestamp)].push(row);
     }
     return groups;
-  }, [rows]);
+  }, [pagedRows]);
 
   if (rows.length === 0) {
     return (
@@ -192,8 +202,8 @@ function RecentActivityTimeline({ rows }: { rows: UnifiedAuditRow[] }) {
   ];
 
   return (
-    <div className="tv-card p-6">
-      <div className="space-y-8">
+    <div className="tv-card overflow-hidden">
+      <div className="space-y-8 p-6">
         {orderedGroups.map((groupName) => {
           const items = grouped[groupName];
           if (items.length === 0) return null;
@@ -258,7 +268,7 @@ function RecentActivityTimeline({ rows }: { rows: UnifiedAuditRow[] }) {
                           <span className="font-medium text-[#111111]">
                             {item.item}
                           </span>{" "}
-                          · Actor: {item.user}
+                          · User: {item.user}
                         </p>
                       </div>
                     </div>
@@ -269,6 +279,40 @@ function RecentActivityTimeline({ rows }: { rows: UnifiedAuditRow[] }) {
           );
         })}
       </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] px-6 py-3 text-[12px] text-[#667085]">
+        <span className="tabular-nums">
+          Showing {startIndex + 1}–
+          {Math.min(startIndex + ACTIVITY_PER_PAGE, rows.length)} of{" "}
+          {rows.length}
+        </span>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+            className="tv-btn-secondary min-h-[32px] px-2.5 py-1 text-[12px]"
+          >
+            <ChevronLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Previous</span>
+          </button>
+
+          <span className="tabular-nums px-1.5 font-medium text-[#111111]">
+            Page {safePage} of {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+            className="tv-btn-secondary min-h-[32px] px-2.5 py-1 text-[12px]"
+          >
+            <span>Next</span>
+            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -278,14 +322,12 @@ export function AuditTrailView({
   currentUserEmail,
   ownedDocs,
   initialDocumentId,
-  initialTab = "authorized",
   initialRange = "30d",
 }: {
   isAdmin: boolean;
   currentUserEmail?: string;
   ownedDocs: OwnedDocOption[];
   initialDocumentId?: string;
-  initialTab?: AuditDashboardTab;
   initialRange?: AuditSummaryRange;
 }) {
   const router = useRouter();
@@ -296,7 +338,6 @@ export function AuditTrailView({
   const [selectedDocId, setSelectedDocId] = useState<string>(
     initialDocumentId || ""
   );
-  const [activeTab, setActiveTab] = useState<AuditDashboardTab>(initialTab);
   const [range, setRange] = useState<AuditSummaryRange>(initialRange);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCharts, setShowCharts] = useState(false);
@@ -308,19 +349,14 @@ export function AuditTrailView({
   const data = useAuditTrailData({
     isAdmin,
     ownedDocs,
-    activeTab,
     range,
     selectedDocId,
   });
 
   const syncUrlParams = useCallback(
-    (
-      nextTab: AuditDashboardTab,
-      nextRange: AuditSummaryRange,
-      nextDoc: string
-    ) => {
+    (nextRange: AuditSummaryRange, nextDoc: string) => {
       const params = new URLSearchParams(searchParams?.toString() ?? "");
-      params.set("tab", nextTab);
+      params.delete("tab");
       params.set("range", nextRange);
       if (nextDoc) params.set("documentId", nextDoc);
       else params.delete("documentId");
@@ -440,27 +476,22 @@ export function AuditTrailView({
             isAdmin={isAdmin}
             docs={data.docs}
             selectedDocId={selectedDocId}
-            activeTab={activeTab}
             range={range}
             canExport={visibleRows.length > 0}
             showCharts={showCharts}
             showChartTable={showChartTable}
             onSelectDoc={(next) => {
               setSelectedDocId(next);
-              syncUrlParams(activeTab, range, next);
-            }}
-            onSelectTab={(nextTab) => {
-              setActiveTab(nextTab);
-              syncUrlParams(nextTab, range, selectedDocId);
+              syncUrlParams(range, next);
             }}
             onSelectRange={(nextRange) => {
               setRange(nextRange);
-              syncUrlParams(activeTab, nextRange, selectedDocId);
+              syncUrlParams(nextRange, selectedDocId);
             }}
             onToggleCharts={() => setShowCharts((prev) => !prev)}
             onToggleChartTable={() => setShowChartTable((prev) => !prev)}
             onFocusSearch={() => searchInputRef.current?.focus()}
-            onExportCsv={() => exportAuditRowsCsv(visibleRows, activeTab, range)}
+            onExportCsv={() => exportAuditRowsCsv(visibleRows, range)}
           />
 
           {showCharts && (
@@ -468,7 +499,6 @@ export function AuditTrailView({
               summary={data.summary}
               summaryLoading={data.summaryLoading}
               range={range}
-              activeTab={activeTab}
               showChartTable={showChartTable}
             />
           )}
@@ -491,7 +521,7 @@ export function AuditTrailView({
         enableRealtime
         isAdmin={isAdmin}
         currentUserEmail={currentUserEmail}
-        activeTab={activeTab}
+        activeTab="all"
         brokenSeq={brokenSeq}
         refreshKey={data.tableRefreshKey}
         searchQuery={searchQuery}

@@ -4,9 +4,20 @@ import { loadEnvFiles } from "./load-env";
 
 const EXPECTED_TABLES: Record<string, string[]> = {
   profiles: ["id", "email", "name", "role", "created_at", "updated_at"],
+  folders: [
+    "id",
+    "owner_id",
+    "parent_id",
+    "name",
+    "deleted_at",
+    "deleted_by",
+    "created_at",
+    "updated_at",
+  ],
   documents: [
     "id",
     "owner_id",
+    "folder_id",
     "title",
     "original_filename",
     "mime_type",

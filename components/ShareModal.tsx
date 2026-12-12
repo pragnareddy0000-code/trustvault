@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
 import { X } from "lucide-react";
-import { SharePanel } from "@/components/SharePanel";
+import { NativeDialog } from "@/components/ui/NativeDialog";
+import { SharePanel, type ShareItem } from "@/components/SharePanel";
 
 interface ShareModalProps {
   open: boolean;
   documentId: string | null;
   documentTitle?: string;
+  initialShares?: ShareItem[];
   onClose: () => void;
   onChanged?: () => void;
 }
@@ -16,46 +17,34 @@ export function ShareModal({
   open,
   documentId,
   documentTitle,
+  initialShares,
   onClose,
   onChanged,
 }: ShareModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
   if (!open || !documentId) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <NativeDialog
+      open={open}
+      ariaLabelledBy="tv-share-modal-title"
+      className="max-w-[920px]"
+      onClose={onClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tv-share-modal-title"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xl"
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-[#E5E7EB] pb-4">
+      <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2
-              id="tv-share-modal-title"
-              className="text-[18px] font-semibold text-[#111111]"
-            >
-              Share document
-            </h2>
-            {documentTitle && (
-              <p className="mt-1 truncate text-[13px] text-[#667085]">
-                {documentTitle}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="tv-share-modal-title"
+                className="text-[16px] font-semibold text-[#111111]"
+              >
+                Access &amp; Sharing
+              </h2>
+              {documentTitle && (
+                <span className="max-w-xs truncate rounded-full bg-[#F3F4F6] px-2.5 py-0.5 text-[11px] font-medium text-[#667085]">
+                  {documentTitle}
+                </span>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -67,16 +56,15 @@ export function ShareModal({
           </button>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-1">
           <SharePanel
             documentId={documentId}
-            initialShares={[]}
-            fetchOnMount
+            initialShares={initialShares ?? []}
+            fetchOnMount={initialShares === undefined}
             embedded
             onChanged={onChanged}
           />
         </div>
-      </div>
-    </div>
+    </NativeDialog>
   );
 }

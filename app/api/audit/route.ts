@@ -30,52 +30,54 @@ export async function GET(req: NextRequest) {
       conditions.push(eq(auditLog.documentId, filters.documentId));
     }
 
-    const entries = await db
-      .select({
-        seq: auditLog.seq,
-        id: auditLog.id,
-        actorId: auditLog.actorId,
-        actorEmail: auditLog.actorEmail,
-        action: auditLog.action,
-        documentId: auditLog.documentId,
-        documentTitle: documents.title,
-        shareId: auditLog.shareId,
-        metadata: auditLog.metadata,
-        prevHash: auditLog.prevHash,
-        entryHash: auditLog.entryHash,
-        createdAt: auditLog.createdAt,
-      })
-      .from(auditLog)
-      .leftJoin(documents, eq(auditLog.documentId, documents.id))
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(auditLog.seq))
-      .limit(filters.limit)
-      .offset(filters.offset);
+    const [entries, sessionEvents, expiredShares] = await Promise.all([
+      db
+        .select({
+          seq: auditLog.seq,
+          id: auditLog.id,
+          actorId: auditLog.actorId,
+          actorEmail: auditLog.actorEmail,
+          action: auditLog.action,
+          documentId: auditLog.documentId,
+          documentTitle: documents.title,
+          shareId: auditLog.shareId,
+          metadata: auditLog.metadata,
+          prevHash: auditLog.prevHash,
+          entryHash: auditLog.entryHash,
+          createdAt: auditLog.createdAt,
+        })
+        .from(auditLog)
+        .leftJoin(documents, eq(auditLog.documentId, documents.id))
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(desc(auditLog.seq))
+        .limit(filters.limit)
+        .offset(filters.offset),
 
-    const sessionEvents = filters.documentId
-      ? []
-      : await db
-          .select({
-            seq: auditLog.seq,
-            id: auditLog.id,
-            actorId: auditLog.actorId,
-            actorEmail: auditLog.actorEmail,
-            action: auditLog.action,
-            metadata: auditLog.metadata,
-            entryHash: auditLog.entryHash,
-            createdAt: auditLog.createdAt,
-          })
-          .from(auditLog)
-          .where(inArray(auditLog.action, ["login", "logout"]))
-          .orderBy(desc(auditLog.seq))
-          .limit(50);
+      filters.documentId
+        ? Promise.resolve([])
+        : db
+            .select({
+              seq: auditLog.seq,
+              id: auditLog.id,
+              actorId: auditLog.actorId,
+              actorEmail: auditLog.actorEmail,
+              action: auditLog.action,
+              metadata: auditLog.metadata,
+              entryHash: auditLog.entryHash,
+              createdAt: auditLog.createdAt,
+            })
+            .from(auditLog)
+            .where(inArray(auditLog.action, ["login", "logout"]))
+            .orderBy(desc(auditLog.seq))
+            .limit(50),
 
-    const expiredShares = filters.action
-      ? []
-      : await fetchExpiredSharesForAudit({
-          documentId: filters.documentId,
-          limit: filters.limit,
-        });
+      filters.action
+        ? Promise.resolve([])
+        : fetchExpiredSharesForAudit({
+            documentId: filters.documentId,
+            limit: filters.limit,
+          }),
+    ]);
 
     return jsonOk({
       entries,

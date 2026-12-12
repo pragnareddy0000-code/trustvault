@@ -1,10 +1,32 @@
 "use client";
 
-import { useEffect } from "react";
-import { AlertCircle, Info, Search, ShieldAlert, X } from "lucide-react";
+import { AlertCircle, Info, Search, X } from "lucide-react";
+import { NativeDialog } from "@/components/ui/NativeDialog";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDateTime } from "@/lib/utils/format";
 import type { UnifiedAuditRow } from "./AuditTable";
+
+const AUDIT_EVENT_OPTIONS = [
+  { value: "all", label: "All events" },
+  { value: "upload", label: "Document Upload" },
+  { value: "download", label: "Document Download" },
+  { value: "view", label: "Document Preview" },
+  { value: "share", label: "Document Share" },
+  { value: "revoke", label: "Access Revoked" },
+  { value: "delete", label: "Document Deletion" },
+  { value: "login", label: "Login" },
+  { value: "logout", label: "Logout" },
+  { value: "password_changed", label: "Password Change" },
+  { value: "access_denied", label: "Access Denied" },
+];
+
+const AUDIT_STATUS_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "Allowed", label: "Allowed" },
+  { value: "Denied", label: "Denied" },
+  { value: "Expired", label: "Expired" },
+];
 
 export function AuditTableHeader({
   count,
@@ -58,42 +80,24 @@ export function AuditTableHeader({
           />
         </div>
 
-        <label htmlFor="audit-event-filter" className="sr-only">
-          Filter by event type
-        </label>
-        <select
+        <SelectDropdown
           id="audit-event-filter"
+          ariaLabel="Filter by event type"
           value={eventFilter}
-          onChange={(e) => onEventFilterChange(e.target.value)}
-          className="tv-input w-auto min-w-[150px]"
-        >
-          <option value="all">All events</option>
-          <option value="upload">Document Upload</option>
-          <option value="download">Document Download</option>
-          <option value="view">Document Preview</option>
-          <option value="share">Document Share</option>
-          <option value="revoke">Access Revoked</option>
-          <option value="delete">Document Deletion</option>
-          <option value="login">Login</option>
-          <option value="logout">Logout</option>
-          <option value="password_changed">Password Change</option>
-          <option value="access_denied">Access Denied</option>
-        </select>
+          options={AUDIT_EVENT_OPTIONS}
+          onChange={onEventFilterChange}
+          className="min-h-[40px] min-w-[155px]"
+        />
 
-        <label htmlFor="audit-status-filter" className="sr-only">
-          Filter by status
-        </label>
-        <select
+        <SelectDropdown
           id="audit-status-filter"
+          ariaLabel="Filter by status"
           value={statusFilter}
-          onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="tv-input w-auto min-w-[130px]"
-        >
-          <option value="all">All statuses</option>
-          <option value="Allowed">Allowed</option>
-          <option value="Denied">Denied</option>
-          <option value="Expired">Expired</option>
-        </select>
+          options={AUDIT_STATUS_OPTIONS}
+          onChange={onStatusFilterChange}
+          align="end"
+          className="min-h-[40px] min-w-[130px]"
+        />
       </div>
     </div>
   );
@@ -147,16 +151,13 @@ export function AuditRowsTable({
               Event
             </th>
             <th scope="col" className="px-4 py-3">
-              User / Actor
+              User
             </th>
             <th scope="col" className="px-4 py-3">
               Resource
             </th>
             <th scope="col" className="px-4 py-3">
               Status
-            </th>
-            <th scope="col" className="px-4 py-3">
-              Entry
             </th>
             <th scope="col" className="px-5 py-3 text-right">
               Details
@@ -215,34 +216,6 @@ export function AuditRowsTable({
                   />
                 </td>
 
-                <td className="tabular-nums whitespace-nowrap px-4 py-3 font-mono text-[12px]">
-                  {row.seq !== null ? (
-                    <span className="inline-flex items-center gap-2">
-                      {isAfterBreak && (
-                        <span
-                          title="Entry at or after integrity break"
-                          className="inline-flex items-center gap-1 font-sans text-[11px] font-semibold text-[#DC2626]"
-                        >
-                          <ShieldAlert
-                            size={13}
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {row.seq === brokenSeq ? "Break" : "Unverified"}
-                          </span>
-                        </span>
-                      )}
-                      <span className="text-[#111111]">#{row.seq}</span>
-                      <span className="text-[#98A2B3]">
-                        {row.entryHash ? row.entryHash.slice(0, 8) : ""}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-[#98A2B3]">—</span>
-                  )}
-                </td>
-
                 <td className="whitespace-nowrap px-5 py-3 text-right">
                   <button
                     type="button"
@@ -270,18 +243,8 @@ export function AuditEventDrawer({
   row: UnifiedAuditRow | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!row) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [row, onClose]);
-
   if (!row) return null;
 
-  const metaEntries = Object.entries(row.metadata ?? {});
   const statusTone =
     row.status === "Allowed"
       ? "success"
@@ -290,19 +253,13 @@ export function AuditEventDrawer({
         : "warning";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <NativeDialog
+      open={Boolean(row)}
+      variant="drawer"
+      ariaLabelledBy="audit-drawer-title"
+      onClose={onClose}
     >
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="audit-drawer-title"
-        className="flex h-full w-full max-w-md flex-col justify-between border-l border-[#E5E7EB] bg-white p-6 shadow-2xl"
-      >
-        <div className="space-y-6 overflow-y-auto">
+      <div className="space-y-6 overflow-y-auto">
           <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wide text-[#2B2644] uppercase">
@@ -347,7 +304,7 @@ export function AuditEventDrawer({
             </div>
             <div>
               <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                Actor
+                User
               </dt>
               <dd className="mt-0.5 break-all text-[#111111]">{row.user}</dd>
             </div>
@@ -357,54 +314,6 @@ export function AuditEventDrawer({
               </dt>
               <dd className="mt-0.5 break-words font-medium text-[#111111]">
                 {row.item}
-              </dd>
-            </div>
-            {row.seq !== null && (
-              <div>
-                <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                  Ledger Entry
-                </dt>
-                <dd className="mt-0.5 font-mono text-[12px] text-[#111111]">
-                  #{row.seq}
-                </dd>
-              </div>
-            )}
-            {row.entryHash && (
-              <div>
-                <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                  Entry SHA-256 Hash
-                </dt>
-                <dd className="mt-0.5 break-all rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-2.5 py-2 font-mono text-[11px] text-[#667085]">
-                  {row.entryHash}
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                Safe Event Metadata
-              </dt>
-              <dd className="mt-1.5">
-                {metaEntries.length === 0 ? (
-                  <p className="text-[12px] text-[#98A2B3]">
-                    No additional metadata recorded for this event.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] bg-[#F9FAFB]">
-                    {metaEntries.map(([k, v]) => (
-                      <div
-                        key={k}
-                        className="flex items-start justify-between gap-3 px-3 py-2 text-[12px]"
-                      >
-                        <span className="font-mono text-[#667085]">{k}</span>
-                        <span className="break-all text-right font-medium text-[#111111]">
-                          {typeof v === "object"
-                            ? JSON.stringify(v)
-                            : String(v)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </dd>
             </div>
           </dl>
@@ -419,7 +328,6 @@ export function AuditEventDrawer({
             Close
           </button>
         </div>
-      </aside>
-    </div>
+    </NativeDialog>
   );
 }

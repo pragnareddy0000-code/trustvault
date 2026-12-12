@@ -25,6 +25,33 @@ export const profiles = pgTable("profiles", {
     .defaultNow(),
 });
 
+export const folders = pgTable(
+  "folders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id),
+    parentId: uuid("parent_id"),
+    name: text("name").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: text("deleted_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("folders_owner_parent_active_idx").on(
+      table.ownerId,
+      table.parentId,
+      table.deletedAt
+    ),
+  ]
+);
+
 export const documents = pgTable(
   "documents",
   {
@@ -32,6 +59,7 @@ export const documents = pgTable(
     ownerId: text("owner_id")
       .notNull()
       .references(() => profiles.id),
+    folderId: uuid("folder_id").references(() => folders.id),
     title: text("title").notNull(),
     originalFilename: text("original_filename").notNull(),
     mimeType: text("mime_type").notNull(),
@@ -46,6 +74,11 @@ export const documents = pgTable(
   },
   (table) => [
     index("documents_owner_active_idx").on(table.ownerId, table.deletedAt),
+    index("documents_owner_folder_active_idx").on(
+      table.ownerId,
+      table.folderId,
+      table.deletedAt
+    ),
   ]
 );
 
@@ -168,6 +201,7 @@ export const auditCheckpoints = pgTable("audit_checkpoints", {
 });
 
 export type ProfileRow = typeof profiles.$inferSelect;
+export type FolderRow = typeof folders.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;
 export type ShareRow = typeof shares.$inferSelect;
 export type AuditLogRow = typeof auditLog.$inferSelect;

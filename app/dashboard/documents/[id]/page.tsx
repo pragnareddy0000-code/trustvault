@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { SharePanel } from "@/components/SharePanel";
+import { ShareModal } from "@/components/ShareModal";
 import {
   DocumentHeaderCard,
   DocumentStatusView,
@@ -37,6 +38,7 @@ const NATIVE_VIEW_LINK_MIMES = new Set([
 export default function DocumentDetailPage() {
   const params = useParams<{ id: string }>();
   const detail = useDocumentDetail(params.id);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   if (detail.loading || detail.error || !detail.doc) {
     return (
@@ -67,6 +69,7 @@ export default function DocumentDetailPage() {
         showDownloadLink={hasStoredObject && canDownload}
         isOwnerOrAdmin={isOwnerOrAdmin}
         deleting={detail.deleting}
+        onOpenShare={() => setShareModalOpen(true)}
         onRequestDelete={() => {
           detail.setDeleteError(null);
           detail.setDeleteDialogOpen(true);
@@ -87,9 +90,12 @@ export default function DocumentDetailPage() {
       />
 
       {isOwnerOrAdmin && (
-        <SharePanel
+        <ShareModal
+          open={shareModalOpen}
           documentId={doc.id}
+          documentTitle={doc.title}
           initialShares={detail.shares}
+          onClose={() => setShareModalOpen(false)}
           onChanged={detail.loadDocument}
         />
       )}

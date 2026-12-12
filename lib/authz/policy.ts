@@ -13,6 +13,7 @@ export type DocumentOperation =
   | "share"
   | "revoke"
   | "change_permission"
+  | "update"
   | "delete"
   | "read_audit";
 
@@ -32,6 +33,7 @@ const REQUIRED_LEVEL: Record<DocumentOperation, AccessLevel> = {
   share: "owner",
   revoke: "owner",
   change_permission: "owner",
+  update: "owner",
   delete: "owner",
   read_audit: "owner",
 };

@@ -3,8 +3,12 @@ import { hasRequiredLevel } from "@/lib/authz/policy";
 import { buildFileStreamHeaders } from "@/lib/http/headers";
 import { formatFileTypeLabel } from "@/lib/upload/file-type-label";
 import {
+  createFolderSchema,
   createShareSchema,
+  folderNameSchema,
+  moveDocumentSchema,
   patchShareSchema,
+  renameFolderSchema,
   sanitizeFilename,
   uuidSchema,
 } from "@/lib/validation/schemas";
@@ -91,8 +95,46 @@ describe("Input validation and security headers", () => {
     expect(hasRequiredLevel("download", "download")).toBe(true);
     expect(hasRequiredLevel("download", "share")).toBe(false);
     expect(hasRequiredLevel("owner", "share")).toBe(true);
+    expect(hasRequiredLevel("owner", "update")).toBe(true);
+    expect(hasRequiredLevel("download", "update")).toBe(false);
     expect(hasRequiredLevel("owner", "delete")).toBe(true);
     expect(hasRequiredLevel("admin", "delete")).toBe(true);
+  });
+
+  it("validates folder names, creation, renaming, and document moves", () => {
+    expect(folderNameSchema.safeParse("Aadhar cards").success).toBe(true);
+    expect(folderNameSchema.safeParse("   ").success).toBe(false);
+    expect(folderNameSchema.safeParse("bad/name").success).toBe(false);
+    expect(folderNameSchema.safeParse("bad\\name").success).toBe(false);
+    expect(folderNameSchema.safeParse("<script>").success).toBe(false);
+    expect(folderNameSchema.safeParse("a".repeat(101)).success).toBe(false);
+
+    expect(
+      createFolderSchema.safeParse({ name: "Aadhar cards", parentId: null })
+        .success
+    ).toBe(true);
+    expect(
+      createFolderSchema.safeParse({
+        name: "Subfolder",
+        parentId: "550e8400-e29b-41d4-a716-446655440000",
+      }).success
+    ).toBe(true);
+    expect(
+      createFolderSchema.safeParse({ name: "Sub", parentId: "invalid" }).success
+    ).toBe(false);
+
+    expect(renameFolderSchema.safeParse({ name: "Tax 2026" }).success).toBe(
+      true
+    );
+    expect(moveDocumentSchema.safeParse({ folderId: null }).success).toBe(true);
+    expect(
+      moveDocumentSchema.safeParse({
+        folderId: "550e8400-e29b-41d4-a716-446655440000",
+      }).success
+    ).toBe(true);
+    expect(
+      moveDocumentSchema.safeParse({ folderId: "not-a-uuid" }).success
+    ).toBe(false);
   });
 
   it("formats MIME types as human-readable file types", () => {

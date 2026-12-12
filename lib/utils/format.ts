@@ -40,6 +40,16 @@ export function formatDateShort(iso: string | Date): string {
   });
 }
 
+export function formatDateDayMonthYear(iso: string | Date): string {
+  const date = iso instanceof Date ? iso : new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export function formatRelativeTime(iso: string, nowMs: number): string {
   const target = new Date(iso).getTime();
   if (Number.isNaN(target)) return iso;

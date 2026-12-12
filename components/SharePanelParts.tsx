@@ -2,6 +2,10 @@
 
 import type { FormEvent } from "react";
 import { Share2 } from "lucide-react";
+import {
+  SelectDropdown,
+  type SelectDropdownOption,
+} from "@/components/ui/SelectDropdown";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type {
   ExpiryPreset,
@@ -10,6 +14,36 @@ import type {
   ShareStatus,
 } from "./SharePanel";
 import { formatRemainingTime } from "./shareExpiryFormat";
+
+const SHARE_PERMISSION_OPTIONS: Array<SelectDropdownOption<SharePermission>> = [
+  { value: "view", label: "View only" },
+  { value: "view_once", label: "View once" },
+  { value: "download", label: "View + Download" },
+];
+
+const ROW_PERMISSION_OPTIONS: Array<SelectDropdownOption<SharePermission>> = [
+  { value: "view", label: "View only" },
+  { value: "view_once", label: "View once" },
+  { value: "download", label: "Download" },
+];
+
+const EXPIRY_PRESET_OPTIONS: Array<SelectDropdownOption<ExpiryPreset>> = [
+  { value: "never", label: "Expires: Never" },
+  { value: "1h", label: "Expires: 1 hour" },
+  { value: "1d", label: "Expires: 1 day" },
+  { value: "7d", label: "Expires: 7 days" },
+  { value: "30d", label: "Expires: 30 days" },
+  { value: "custom", label: "Expires: Custom date & time" },
+];
+
+const EDIT_EXPIRY_PRESET_OPTIONS: Array<SelectDropdownOption<ExpiryPreset>> = [
+  { value: "never", label: "Never (remove expiry)" },
+  { value: "1h", label: "1 hour from now" },
+  { value: "1d", label: "1 day from now" },
+  { value: "7d", label: "7 days from now" },
+  { value: "30d", label: "30 days from now" },
+  { value: "custom", label: "Custom date & time" },
+];
 
 export function ShareStatusBadge({ status }: { status: ShareStatus }) {
   if (status === "active") {
@@ -47,7 +81,10 @@ export function ShareGrantForm({
   onSubmit: (e: FormEvent) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="mt-4 flex flex-wrap gap-2.5">
+    <form
+      onSubmit={onSubmit}
+      className="mt-4 flex flex-wrap items-center gap-2.5"
+    >
       <input
         type="email"
         required
@@ -57,30 +94,21 @@ export function ShareGrantForm({
         placeholder="colleague@example.com"
         className="tv-input min-w-[200px] flex-1"
       />
-      <select
-        aria-label="Share permission"
+      <SelectDropdown
+        ariaLabel="Share permission"
         value={permission}
-        onChange={(e) => onPermissionChange(e.target.value as SharePermission)}
-        className="tv-input w-auto"
-      >
-        <option value="view">View only</option>
-        <option value="view_once">View once</option>
-        <option value="download">View + Download</option>
-      </select>
+        options={SHARE_PERMISSION_OPTIONS}
+        onChange={onPermissionChange}
+        className="min-h-[40px] shrink-0"
+      />
 
-      <select
-        aria-label="Expires"
+      <SelectDropdown
+        ariaLabel="Expires"
         value={expiresPreset}
-        onChange={(e) => onPresetChange(e.target.value as ExpiryPreset)}
-        className="tv-input w-auto"
-      >
-        <option value="never">Expires: Never</option>
-        <option value="1h">Expires: 1 hour</option>
-        <option value="1d">Expires: 1 day</option>
-        <option value="7d">Expires: 7 days</option>
-        <option value="30d">Expires: 30 days</option>
-        <option value="custom">Expires: Custom date &amp; time</option>
-      </select>
+        options={EXPIRY_PRESET_OPTIONS}
+        onChange={onPresetChange}
+        className="min-h-[40px] shrink-0"
+      />
 
       {expiresPreset === "custom" && (
         <input
@@ -94,7 +122,7 @@ export function ShareGrantForm({
         />
       )}
 
-      <button type="submit" disabled={busy} className="tv-btn-primary">
+      <button type="submit" disabled={busy} className="tv-btn-primary shrink-0">
         <Share2 size={14} strokeWidth={1.75} aria-hidden="true" />
         <span>Share</span>
       </button>
@@ -168,19 +196,15 @@ export function ShareListRow({
 
         {status !== "revoked" && (
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label={`Permission for ${item.granteeEmail}`}
+            <SelectDropdown
+              ariaLabel={`Permission for ${item.granteeEmail}`}
               value={item.permission}
               disabled={busy}
-              onChange={(e) =>
-                onChangePermission(item.id, e.target.value as SharePermission)
-              }
-              className="tv-input min-h-[34px] w-auto py-1 text-[12px]"
-            >
-              <option value="view">View only</option>
-              <option value="view_once">View once</option>
-              <option value="download">Download</option>
-            </select>
+              options={ROW_PERMISSION_OPTIONS}
+              onChange={(next) => onChangePermission(item.id, next)}
+              align="end"
+              className="min-h-[34px] py-1 text-[12px]"
+            />
 
             <button
               type="button"
@@ -205,19 +229,13 @@ export function ShareListRow({
 
       {isEditing && status !== "revoked" && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[#E5E7EB] pt-2.5">
-          <select
-            aria-label={`Updated expiry for ${item.granteeEmail}`}
+          <SelectDropdown
+            ariaLabel={`Updated expiry for ${item.granteeEmail}`}
             value={editPreset}
-            onChange={(e) => onEditPresetChange(e.target.value as ExpiryPreset)}
-            className="tv-input min-h-[34px] w-auto py-1 text-[12px]"
-          >
-            <option value="never">Never (remove expiry)</option>
-            <option value="1h">1 hour from now</option>
-            <option value="1d">1 day from now</option>
-            <option value="7d">7 days from now</option>
-            <option value="30d">30 days from now</option>
-            <option value="custom">Custom date &amp; time</option>
-          </select>
+            options={EDIT_EXPIRY_PRESET_OPTIONS}
+            onChange={onEditPresetChange}
+            className="min-h-[34px] py-1 text-[12px]"
+          />
 
           {editPreset === "custom" && (
             <input

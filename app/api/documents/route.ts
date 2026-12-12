@@ -1,10 +1,10 @@
 import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db, withTransaction } from "@/db/client";
-import { documents, profiles, shares } from "@/db/schema";
+import { documents, folders, profiles, shares } from "@/db/schema";
 import { recordAudit } from "@/lib/audit/record";
 import { requireUser } from "@/lib/auth/current-user";
-import { BadRequestError } from "@/lib/authz/errors";
+import { BadRequestError, NotFoundError } from "@/lib/authz/errors";
 import { handleRouteError, jsonOk } from "@/lib/http/respond";
 import { publishLiveEvent } from "@/lib/realtime/live-bus";
 import {
@@ -17,6 +17,7 @@ import { validateMimeAndMagicBytes } from "@/lib/upload/types";
 import {
   documentScopeSchema,
   sanitizeFilename,
+  uuidSchema,
 } from "@/lib/validation/schemas";
 
 export async function GET(req: NextRequest) {
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
       const rows = await db
         .select({
           id: documents.id,
+          folderId: documents.folderId,
           title: documents.title,
           originalFilename: documents.originalFilename,
           mimeType: documents.mimeType,
@@ -96,11 +98,32 @@ export async function POST(req: NextRequest) {
     }
 
     const rawTitle = formData.get("title");
+    const rawFolderId = formData.get("folderId");
     const safeFilename = sanitizeFilename(fileEntry.name || "document");
     const title =
       typeof rawTitle === "string" && rawTitle.trim().length > 0
         ? rawTitle.trim().slice(0, 180)
         : safeFilename;
+
+    let folderId: string | null = null;
+    if (typeof rawFolderId === "string" && rawFolderId.trim().length > 0) {
+      folderId = uuidSchema.parse(rawFolderId.trim());
+      const [targetFolder] = await db
+        .select({ id: folders.id })
+        .from(folders)
+        .where(
+          and(
+            eq(folders.id, folderId),
+            eq(folders.ownerId, user.id),
+            isNull(folders.deletedAt)
+          )
+        )
+        .limit(1);
+
+      if (!targetFolder) {
+        throw new NotFoundError("Target folder not found");
+      }
+    }
 
     const { buffer, sizeBytes, sha256 } = await readStreamWithLimit(fileEntry);
     const mimeType = validateMimeAndMagicBytes(
@@ -122,6 +145,7 @@ export async function POST(req: NextRequest) {
           .insert(documents)
           .values({
             ownerId: user.id,
+            folderId,
             title,
             originalFilename: safeFilename,
             mimeType,
@@ -131,6 +155,7 @@ export async function POST(req: NextRequest) {
           })
           .returning({
             id: documents.id,
+            folderId: documents.folderId,
             title: documents.title,
             originalFilename: documents.originalFilename,
             mimeType: documents.mimeType,

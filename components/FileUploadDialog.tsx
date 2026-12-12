@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Upload, X } from "lucide-react";
+import { NativeDialog } from "@/components/ui/NativeDialog";
 import {
   FileUpload,
   FileUploadDropzone,
@@ -12,6 +13,7 @@ import {
   FileUploadList,
   FileUploadTrigger,
 } from "@/components/ui/file-upload";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { useBroadcastLiveEvent } from "@/components/RealtimeProvider";
 
 const ACCEPTED_EXTENSIONS = new Set([
@@ -38,33 +40,42 @@ const MAX_BYTES = 4 * 1024 * 1024;
 
 interface FileUploadDialogProps {
   open: boolean;
+  defaultFolderId?: string | null;
+  folders?: Array<{ id: string; name: string }>;
   onClose: () => void;
-  onUploaded?: (doc: { id: string; title: string }) => void;
+  onUploaded?: (doc: { id: string; title: string; folderId?: string | null }) => void;
 }
 
 export function FileUploadDialog({
   open,
+  defaultFolderId = null,
+  folders = [],
   onClose,
   onUploaded,
 }: FileUploadDialogProps) {
+  if (!open) return null;
+  return (
+    <FileUploadDialogContent
+      defaultFolderId={defaultFolderId}
+      folders={folders}
+      onClose={onClose}
+      onUploaded={onUploaded}
+    />
+  );
+}
+
+function FileUploadDialogContent({
+  defaultFolderId = null,
+  folders = [],
+  onClose,
+  onUploaded,
+}: Omit<FileUploadDialogProps, "open">) {
   const [files, setFiles] = useState<File[]>([]);
   const [title, setTitle] = useState("");
+  const [folderId, setFolderId] = useState<string>(defaultFolderId ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const broadcast = useBroadcastLiveEvent();
-
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !submitting) {
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, submitting, onClose]);
-
-  if (!open) return null;
 
   function resetAndClose() {
     if (submitting) return;
@@ -112,6 +123,9 @@ export function FileUploadDialog({
       if (title.trim()) {
         formData.append("title", title.trim());
       }
+      if (folderId) {
+        formData.append("folderId", folderId);
+      }
 
       const res = await fetch("/api/documents", {
         method: "POST",
@@ -129,7 +143,11 @@ export function FileUploadDialog({
       setFiles([]);
       setTitle("");
       setError(null);
-      onUploaded?.({ id: body.document.id, title: body.document.title });
+      onUploaded?.({
+        id: body.document.id,
+        title: body.document.title,
+        folderId: body.document.folderId ?? null,
+      });
       onClose();
     } catch {
       setError("Network error while uploading document.");
@@ -139,19 +157,14 @@ export function FileUploadDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !submitting) resetAndClose();
-      }}
+    <NativeDialog
+      open
+      ariaLabelledBy="tv-upload-dialog-title"
+      disableClose={submitting}
+      className="max-w-lg"
+      onClose={resetAndClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tv-upload-dialog-title"
-        className="w-full max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xl"
-      >
-        <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
           <div>
             <h2
               id="tv-upload-dialog-title"
@@ -194,6 +207,32 @@ export function FileUploadDialog({
               className="tv-input mt-1.5"
             />
           </div>
+
+          {folders.length > 0 && (
+            <div>
+              <label
+                htmlFor="tv-upload-folder"
+                className="block text-[12px] font-medium text-[#111111]"
+              >
+                Folder
+              </label>
+              <SelectDropdown
+                id="tv-upload-folder"
+                ariaLabel="Select folder"
+                disabled={submitting}
+                value={folderId}
+                options={[
+                  { value: "", label: "Vault Root (no folder)" },
+                  ...folders.map((folder) => ({
+                    value: folder.id,
+                    label: folder.name,
+                  })),
+                ]}
+                onChange={setFolderId}
+                className="mt-1.5 min-h-[40px] w-full"
+              />
+            </div>
+          )}
 
           <FileUpload
             value={files}
@@ -288,7 +327,6 @@ export function FileUploadDialog({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </NativeDialog>
   );
 }

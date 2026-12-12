@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import {
   Check,
   Download,
@@ -11,6 +10,7 @@ import {
   Table2,
   Wrench,
 } from "lucide-react";
+import { NativeDialog } from "@/components/ui/NativeDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,14 +20,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/ui/PageHeader";
-import type { AuditDashboardTab, AuditSummaryRange } from "@/lib/audit/summary";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
+import type { AuditSummaryRange } from "@/lib/audit/summary";
 import type { OwnedDocOption, VerifyResult } from "./useAuditTrailData";
-
-const AUDIT_TABS: Array<{ id: AuditDashboardTab; label: string }> = [
-  { id: "authorized", label: "Authorized" },
-  { id: "protected", label: "Protected" },
-  { id: "alerts", label: "Alerts" },
-];
 
 const RANGE_OPTIONS: Array<{ value: AuditSummaryRange; label: string }> = [
   { value: "7d", label: "Last 7 days" },
@@ -39,13 +34,11 @@ export function AuditToolbar({
   isAdmin,
   docs,
   selectedDocId,
-  activeTab,
   range,
   canExport,
   showCharts,
   showChartTable,
   onSelectDoc,
-  onSelectTab,
   onSelectRange,
   onToggleCharts,
   onToggleChartTable,
@@ -55,13 +48,11 @@ export function AuditToolbar({
   isAdmin: boolean;
   docs: OwnedDocOption[];
   selectedDocId: string;
-  activeTab: AuditDashboardTab;
   range: AuditSummaryRange;
   canExport: boolean;
   showCharts: boolean;
   showChartTable: boolean;
   onSelectDoc: (docId: string) => void;
-  onSelectTab: (tab: AuditDashboardTab) => void;
   onSelectRange: (nextRange: AuditSummaryRange) => void;
   onToggleCharts: () => void;
   onToggleChartTable: () => void;
@@ -71,47 +62,20 @@ export function AuditToolbar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-3.5">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div
-          role="group"
-          aria-label="Audit log category"
-          className="flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-1"
-        >
-          {AUDIT_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onSelectTab(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition ${
-                  active
-                    ? "bg-[#ECEAF2] text-[#2B2644]"
-                    : "text-[#667085] hover:text-[#111111]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
         {docs.length > 0 && (
-          <select
-            aria-label="Filter audit by document"
+          <SelectDropdown
+            ariaLabel="Filter audit by document"
             value={selectedDocId}
-            onChange={(e) => onSelectDoc(e.target.value)}
-            className="tv-input w-auto max-w-[220px] min-h-[36px] py-1 text-[12px]"
-          >
-            <option value="">
-              {isAdmin ? "All documents" : "All my documents"}
-            </option>
-            {docs.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.title}
-              </option>
-            ))}
-          </select>
+            options={[
+              {
+                value: "",
+                label: isAdmin ? "All documents" : "All my documents",
+              },
+              ...docs.map((d) => ({ value: d.id, label: d.title })),
+            ]}
+            onChange={onSelectDoc}
+            className="min-h-[36px] max-w-[220px] py-1 text-[12px]"
+          />
         )}
       </div>
 
@@ -283,28 +247,15 @@ export function RepairChainDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !repairing) onCancel();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onCancel, repairing]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !repairing) onCancel();
-      }}
+    <NativeDialog
+      open
+      ariaLabelledBy="repair-chain-dialog-title"
+      disableClose={repairing}
+      panelClassName="space-y-4"
+      onClose={onCancel}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="repair-chain-dialog-title"
-        className="w-full max-w-md space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xl"
-      >
-        <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3">
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]">
             <ShieldAlert size={20} strokeWidth={1.75} aria-hidden="true" />
           </span>
@@ -361,7 +312,6 @@ export function RepairChainDialog({
             {repairing ? "Repairing..." : "Confirm repair"}
           </button>
         </div>
-      </div>
-    </div>
+    </NativeDialog>
   );
 }

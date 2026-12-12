@@ -26,6 +26,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { NativeDialog } from "@/components/ui/NativeDialog";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import {
@@ -84,6 +86,13 @@ const TYPE_FILTER_OPTIONS: Array<{ value: "all" | FileCategory; label: string }>
     { value: "text", label: "Text & JSON" },
     { value: "archive", label: "ZIP Archives" },
   ];
+
+const PERMISSION_FILTER_OPTIONS = [
+  { value: "all", label: "All permissions" },
+  { value: "view", label: "View Only" },
+  { value: "view_once", label: "View Once" },
+  { value: "download", label: "Download Allowed" },
+];
 
 function NeonSharedPing({
   sealedQuery,
@@ -162,34 +171,19 @@ function SharedDetailsDrawer({
   doc: DocumentListItem | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!doc) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [doc, onClose]);
-
   if (!doc) return null;
 
   const permInfo = getPermissionBadgeInfo(doc.permission);
   const canDownload = doc.permission === "download";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <NativeDialog
+      open={Boolean(doc)}
+      variant="drawer"
+      ariaLabelledBy="shared-details-title"
+      onClose={onClose}
     >
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shared-details-title"
-        className="flex h-full w-full max-w-md flex-col justify-between border-l border-[#E5E7EB] bg-white p-6 shadow-2xl"
-      >
-        <div className="space-y-6 overflow-y-auto">
+      <div className="space-y-6 overflow-y-auto">
           <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wide text-[#2B2644] uppercase">
@@ -290,8 +284,7 @@ function SharedDetailsDrawer({
             </a>
           )}
         </div>
-      </aside>
-    </div>
+    </NativeDialog>
   );
 }
 
@@ -495,38 +488,23 @@ export default function SharedWithMePage() {
             />
           </div>
 
-          <label htmlFor="shared-type-filter" className="sr-only">
-            Filter by file type
-          </label>
-          <select
+          <SelectDropdown
             id="shared-type-filter"
+            ariaLabel="Filter by file type"
             value={typeFilter}
-            onChange={(e) =>
-              setTypeFilter(e.target.value as "all" | FileCategory)
-            }
-            className="tv-input w-auto min-w-[130px]"
-          >
-            {TYPE_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            options={TYPE_FILTER_OPTIONS}
+            onChange={(next) => setTypeFilter(next as "all" | FileCategory)}
+            className="min-h-[40px] min-w-[130px]"
+          />
 
-          <label htmlFor="shared-perm-filter" className="sr-only">
-            Filter by permission
-          </label>
-          <select
+          <SelectDropdown
             id="shared-perm-filter"
+            ariaLabel="Filter by permission"
             value={permFilter}
-            onChange={(e) => setPermFilter(e.target.value)}
-            className="tv-input w-auto min-w-[155px]"
-          >
-            <option value="all">All permissions</option>
-            <option value="view">View Only</option>
-            <option value="view_once">View Once</option>
-            <option value="download">Download Allowed</option>
-          </select>
+            options={PERMISSION_FILTER_OPTIONS}
+            onChange={setPermFilter}
+            className="min-h-[40px] min-w-[155px]"
+          />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

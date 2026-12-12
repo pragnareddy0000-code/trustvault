@@ -136,6 +136,7 @@
   font-variant-numeric: tabular-nums;
 }
 
+@layer components {
 /* Enterprise surface primitives */
 .tv-card {
   background-color: var(--tv-surface);
@@ -300,4 +301,5 @@
 .dash-pill-teal:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
 }

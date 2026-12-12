@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db, withTransaction } from "@/db/client";
-import { documents, profiles, shares } from "@/db/schema";
+import { documents, folders, profiles, shares } from "@/db/schema";
 import {
   recordAudit,
   recordDocumentDenialIfApplicable,
@@ -12,7 +12,7 @@ import { NotFoundError } from "@/lib/authz/errors";
 import { handleRouteError, jsonError, jsonOk } from "@/lib/http/respond";
 import { publishLiveEvent } from "@/lib/realtime/live-bus";
 import { deleteDocumentObject } from "@/lib/storage/files";
-import { uuidSchema } from "@/lib/validation/schemas";
+import { moveDocumentSchema, uuidSchema } from "@/lib/validation/schemas";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -34,6 +34,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
     const [docRow] = await db
       .select({
         id: documents.id,
+        folderId: documents.folderId,
         title: documents.title,
         originalFilename: documents.originalFilename,
         mimeType: documents.mimeType,
@@ -88,6 +89,79 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
         "read_metadata"
       );
     }
+    return handleRouteError(err);
+  }
+}
+
+export async function PATCH(req: NextRequest, ctx: RouteContext) {
+  let currentUser: Awaited<ReturnType<typeof requireUser>> | null = null;
+  let parsedDocId: string | null = null;
+
+  try {
+    currentUser = await requireUser();
+    const { id } = await ctx.params;
+    parsedDocId = uuidSchema.parse(id);
+
+    const access = await requireDocumentAccess(
+      currentUser.id,
+      parsedDocId,
+      "update"
+    );
+
+    const rawBody = await req.json();
+    const body = moveDocumentSchema.parse(rawBody);
+
+    if (body.folderId !== null) {
+      const [targetFolder] = await db
+        .select({ id: folders.id })
+        .from(folders)
+        .where(
+          and(
+            eq(folders.id, body.folderId),
+            eq(folders.ownerId, access.ownerId),
+            isNull(folders.deletedAt)
+          )
+        )
+        .limit(1);
+
+      if (!targetFolder) {
+        throw new NotFoundError("Target folder not found");
+      }
+    }
+
+    const [updated] = await db
+      .update(documents)
+      .set({ folderId: body.folderId })
+      .where(and(eq(documents.id, parsedDocId), isNull(documents.deletedAt)))
+      .returning({
+        id: documents.id,
+        folderId: documents.folderId,
+        title: documents.title,
+        originalFilename: documents.originalFilename,
+        mimeType: documents.mimeType,
+        sizeBytes: documents.sizeBytes,
+        sha256: documents.sha256,
+        createdAt: documents.createdAt,
+      });
+
+    if (!updated) {
+      throw new NotFoundError("Not found");
+    }
+
+    publishLiveEvent({
+      targetUserIds: [access.ownerId],
+      type: "document:updated",
+      documentId: parsedDocId,
+    });
+
+    return jsonOk({ document: updated });
+  } catch (err) {
+    await recordDocumentDenialIfApplicable(
+      err,
+      currentUser,
+      parsedDocId,
+      "update"
+    );
     return handleRouteError(err);
   }
 }

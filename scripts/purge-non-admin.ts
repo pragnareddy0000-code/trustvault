@@ -42,6 +42,7 @@ async function main() {
       `SELECT id, lower(email) AS email
          FROM profiles
         WHERE role = 'admin'
+          AND lower(email) NOT LIKE '%@test.trustvault.local'
         ORDER BY created_at ASC`
     );
 
@@ -59,12 +60,14 @@ async function main() {
       adminEmails.join(", ")
     );
 
+    const hasFolders = await tableExists(pool, "public", "folders");
     const hasPendingSignups = await tableExists(pool, "public", "pending_signups");
     const hasCheckpoints = await tableExists(pool, "public", "audit_checkpoints");
     const hasNeonAuthUser = await tableExists(pool, "neon_auth", "user");
 
     const preview = await pool.query<{
       non_admin_profiles_to_delete: string;
+      folders_to_delete: string;
       documents_to_delete: string;
       shares_to_delete: string;
       audit_logs_to_delete: string;
@@ -73,6 +76,7 @@ async function main() {
     }>(
       `SELECT
         (SELECT count(*) FROM profiles WHERE NOT (id = ANY($1::text[])))::text AS non_admin_profiles_to_delete,
+        ${hasFolders ? "(SELECT count(*) FROM folders)::text" : "'0'"} AS folders_to_delete,
         (SELECT count(*) FROM documents)::text AS documents_to_delete,
         (SELECT count(*) FROM shares)::text AS shares_to_delete,
         (SELECT count(*) FROM audit_log)::text AS audit_logs_to_delete,
@@ -97,6 +101,9 @@ async function main() {
 
       await client.query(`DELETE FROM shares`);
       await client.query(`DELETE FROM documents`);
+      if (hasFolders) {
+        await client.query(`DELETE FROM folders`);
+      }
       await client.query(`DELETE FROM password_change_attempts`);
       await client.query(`DELETE FROM session_seen`);
 

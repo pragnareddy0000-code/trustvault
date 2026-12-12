@@ -105,6 +105,31 @@ export const realtimeRequestSchema = z
   .optional()
   .default({ limit: 50 });
 
+export const folderNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Folder name is required")
+  .max(100, "Folder name must be 100 characters or fewer")
+  .refine((val) => !/[\u0000-\u001F\u007F]/.test(val), {
+    message: "Folder name cannot contain control characters",
+  })
+  .refine((val) => !/[<>\/\\]/.test(val), {
+    message: "Folder name cannot contain /, \\, <, or > characters",
+  });
+
+export const createFolderSchema = z.object({
+  name: folderNameSchema,
+  parentId: uuidSchema.nullable().optional(),
+});
+
+export const renameFolderSchema = z.object({
+  name: folderNameSchema,
+});
+
+export const moveDocumentSchema = z.object({
+  folderId: uuidSchema.nullable(),
+});
+
 export function sanitizeFilename(rawName: string): string {
   const base = rawName.split(/[/\\]/).pop() || "document";
   const cleaned = base.replace(/[^\w.\- ()]/g, "_").trim();

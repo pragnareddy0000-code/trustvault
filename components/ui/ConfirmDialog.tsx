@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { NativeDialog } from "@/components/ui/NativeDialog";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -30,33 +30,14 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !loading) {
-        onCancel();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, loading, onCancel]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onCancel();
-      }}
+    <NativeDialog
+      open={open}
+      ariaLabelledBy="tv-confirm-dialog-title"
+      disableClose={loading}
+      onClose={onCancel}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tv-confirm-dialog-title"
-        className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xl"
-      >
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span
               className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
@@ -128,7 +109,6 @@ export function ConfirmDialog({
             {loading ? "Processing..." : confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+    </NativeDialog>
   );
 }

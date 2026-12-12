@@ -109,10 +109,6 @@ export function NativeInlinePreview({
 
   return (
     <div className="tv-card overflow-hidden">
-      <div className="border-b border-[#E5E7EB] bg-[#F9FAFB] px-4 py-2.5 text-[12px] font-medium text-[#667085]">
-        Inline Preview (streamed through TrustVault server)
-      </div>
-
       {loadFailed ? (
         <div className="p-8 text-center text-[13px] text-[#DC2626]">
           Could not load document preview

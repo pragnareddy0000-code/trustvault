@@ -168,39 +168,41 @@ export async function changeUserPassword(
 }
 
 export async function getAccountStats(userId: string): Promise<AccountStats> {
-  const [ownedRow] = await db
-    .select({
-      totalDocs: count(),
-      totalBytes: sql<string>`COALESCE(SUM(${documents.sizeBytes}), 0)::text`,
-    })
-    .from(documents)
-    .where(and(eq(documents.ownerId, userId), isNull(documents.deletedAt)));
+  const [[ownedRow], [sharedWithMeRow], [activeGivenRow]] = await Promise.all([
+    db
+      .select({
+        totalDocs: count(),
+        totalBytes: sql<string>`COALESCE(SUM(${documents.sizeBytes}), 0)::text`,
+      })
+      .from(documents)
+      .where(and(eq(documents.ownerId, userId), isNull(documents.deletedAt))),
 
-  const [sharedWithMeRow] = await db
-    .select({ value: count() })
-    .from(shares)
-    .innerJoin(documents, eq(shares.documentId, documents.id))
-    .where(
-      and(
-        eq(shares.granteeId, userId),
-        isNull(shares.revokedAt),
-        or(isNull(shares.expiresAt), gt(shares.expiresAt, sql`now()`)),
-        isNull(documents.deletedAt)
-      )
-    );
+    db
+      .select({ value: count() })
+      .from(shares)
+      .innerJoin(documents, eq(shares.documentId, documents.id))
+      .where(
+        and(
+          eq(shares.granteeId, userId),
+          isNull(shares.revokedAt),
+          or(isNull(shares.expiresAt), gt(shares.expiresAt, sql`now()`)),
+          isNull(documents.deletedAt)
+        )
+      ),
 
-  const [activeGivenRow] = await db
-    .select({ value: count() })
-    .from(shares)
-    .innerJoin(documents, eq(shares.documentId, documents.id))
-    .where(
-      and(
-        eq(documents.ownerId, userId),
-        isNull(shares.revokedAt),
-        or(isNull(shares.expiresAt), gt(shares.expiresAt, sql`now()`)),
-        isNull(documents.deletedAt)
-      )
-    );
+    db
+      .select({ value: count() })
+      .from(shares)
+      .innerJoin(documents, eq(shares.documentId, documents.id))
+      .where(
+        and(
+          eq(documents.ownerId, userId),
+          isNull(shares.revokedAt),
+          or(isNull(shares.expiresAt), gt(shares.expiresAt, sql`now()`)),
+          isNull(documents.deletedAt)
+        )
+      ),
+  ]);
 
   return {
     ownedDocuments: Number(ownedRow?.totalDocs ?? 0),

@@ -187,8 +187,6 @@ export function useOfficePreview(params: {
 
     const fetchKey = `${documentId}:${mimeType}:${isViewOnce ? "post" : "get"}`;
     let cancelled = false;
-    setLoading(true);
-    setRenderError(false);
 
     if (!inFlightRef.current || inFlightRef.current.key !== fetchKey) {
       bufferRef.current = null;
@@ -200,6 +198,10 @@ export function useOfficePreview(params: {
     }
 
     (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setLoading(true);
+      setRenderError(false);
       try {
         const buffer = bufferRef.current ?? (await inFlightRef.current!.promise);
         if (!cancelled) await renderOfficeRef.current(buffer, 0);

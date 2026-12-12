@@ -1,13 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, ShieldAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  Share2,
+  ShieldAlert,
+} from "lucide-react";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import {
   StatusBadge,
   getPermissionBadgeInfo,
 } from "@/components/ui/StatusBadge";
-import { LiveBadge } from "@/components/LiveBadge";
 import { formatFileTypeLabel } from "@/lib/upload/file-type-label";
 import { formatBytes, formatDateTime } from "@/lib/utils/format";
 import type { DocumentDetail } from "./useDocumentDetail";
@@ -105,6 +110,7 @@ export function DocumentHeaderCard({
   showDownloadLink,
   isOwnerOrAdmin,
   deleting,
+  onOpenShare,
   onRequestDelete,
 }: {
   doc: DocumentDetail;
@@ -114,6 +120,7 @@ export function DocumentHeaderCard({
   showDownloadLink: boolean;
   isOwnerOrAdmin: boolean;
   deleting: boolean;
+  onOpenShare?: () => void;
   onRequestDelete: () => void;
 }) {
   const permInfo = getPermissionBadgeInfo(permission);
@@ -159,7 +166,6 @@ export function DocumentHeaderCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <LiveBadge />
         {showOpenTabLink && (
           <a
             href={`/api/documents/${doc.id}/view`}
@@ -180,6 +186,17 @@ export function DocumentHeaderCard({
             <Download size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>Download</span>
           </a>
+        )}
+
+        {isOwnerOrAdmin && onOpenShare && (
+          <button
+            type="button"
+            onClick={onOpenShare}
+            className="tv-btn-secondary min-h-[36px] px-3.5 text-[12px]"
+          >
+            <Share2 size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Share</span>
+          </button>
         )}
 
         {isOwnerOrAdmin && (

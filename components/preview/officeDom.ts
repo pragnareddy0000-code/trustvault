@@ -1,7 +1,9 @@
 import {
   inspectPptxPackage,
   mapOfficeFontFamily,
+  preparePptxPackageForPreview,
   type ParsedPptxPackageInfo,
+  type ResolvedSlideBackground,
   type SlideDimensions,
   type XmlPicSpec,
 } from "./pptxLayout";
@@ -148,6 +150,47 @@ export function stripUnsafeNodesAndMapFonts(root: HTMLElement) {
   });
 }
 
+function applyResolvedBackground(
+  bgEl: HTMLElement,
+  dimensions: SlideDimensions,
+  background?: ResolvedSlideBackground
+) {
+  if (!background || background.type === "none") return;
+
+  if (background.type === "solid") {
+    bgEl.style.backgroundImage = "none";
+    bgEl.style.backgroundColor = background.color;
+    return;
+  }
+
+  if (background.type === "gradient") {
+    bgEl.style.backgroundImage = background.css;
+    bgEl.style.backgroundSize = "100% 100%";
+    bgEl.style.backgroundRepeat = "no-repeat";
+    return;
+  }
+
+  if (background.type === "image") {
+    const r = background.fillRect;
+    const l = r?.l ?? 0;
+    const t = r?.t ?? 0;
+    const right = r?.r ?? 0;
+    const b = r?.b ?? 0;
+    const posX = Math.round(dimensions.widthPx * l);
+    const posY = Math.round(dimensions.heightPx * t);
+    const sizeW = Math.max(1, Math.round(dimensions.widthPx * (1 - l - right)));
+    const sizeH = Math.max(1, Math.round(dimensions.heightPx * (1 - t - b)));
+
+    bgEl.style.backgroundImage = `url("${background.dataUri}")`;
+    bgEl.style.backgroundSize = `${sizeW}px ${sizeH}px`;
+    bgEl.style.backgroundPosition = `${posX}px ${posY}px`;
+    bgEl.style.backgroundRepeat = "no-repeat";
+    if (typeof background.alpha === "number") {
+      bgEl.style.opacity = String(background.alpha);
+    }
+  }
+}
+
 function applyXmlSpecToPicContainer(
   img: HTMLImageElement,
   spec: XmlPicSpec | undefined
@@ -227,9 +270,18 @@ export function postProcessSlideDom(
   slideEl.style.margin = "0";
   slideEl.style.padding = "0";
 
+  if (spec?.background) {
+    const bgEl = slideEl.querySelector<HTMLElement>(".slide-background");
+    if (bgEl) {
+      applyResolvedBackground(bgEl, dimensions, spec.background);
+    }
+  }
+
   if (!spec) {
     slideEl.querySelectorAll("img").forEach((img) => {
-      applyXmlSpecToPicContainer(img, undefined);
+      if (!img.closest(".group") && !img.closest(".shape-wrapper")) {
+        applyXmlSpecToPicContainer(img, undefined);
+      }
     });
     return;
   }
@@ -250,10 +302,40 @@ export function postProcessSlideDom(
     layerEl.style.transformOrigin = "0 0";
     layerEl.style.transform = `scale(${exactScale})`;
 
-    const imgs = Array.from(layerEl.querySelectorAll("img"));
+    // Normalize any nested group/shape <img> missing top/left (pptx-preview bug when clip is undefined)
+    // and repair data:image/*; MIME URIs (e.g. .webp) produced by pptx-preview.
+    const dataUriByBase64 = new Map<string, string>();
+    for (const uri of spec.mediaDataUris.values()) {
+      const commaIdx = uri.indexOf(",");
+      if (commaIdx !== -1) {
+        dataUriByBase64.set(uri.slice(commaIdx + 1), uri);
+      }
+    }
+
+    layerEl.querySelectorAll("img").forEach((img) => {
+      if (!img.style.left || img.style.left.includes("undefined")) {
+        img.style.left = "0px";
+      }
+      if (!img.style.top || img.style.top.includes("undefined")) {
+        img.style.top = "0px";
+      }
+      if (img.src.startsWith("data:image/*;")) {
+        const b64 = img.src.split(",")[1];
+        const repaired = b64 ? dataUriByBase64.get(b64) : undefined;
+        if (repaired) img.src = repaired;
+      }
+    });
+
+    // Only apply top-level <p:pic> specs to top-level pic images (never overwrite images inside .group or .shape-wrapper)
+    const topLevelImgs = Array.from(layerEl.querySelectorAll("img")).filter(
+      (img) =>
+        !img.closest(".group") &&
+        !img.closest(".shape-wrapper") &&
+        !img.closest(".smart-chart-diagram")
+    );
     const usedIndices = new Set<number>();
 
-    imgs.forEach((img, domIdx) => {
+    topLevelImgs.forEach((img, domIdx) => {
       let matchedIdx = -1;
       for (let i = 0; i < picSpecs.length; i++) {
         if (usedIndices.has(i)) continue;
@@ -266,6 +348,7 @@ export function postProcessSlideDom(
       }
       if (
         matchedIdx === -1 &&
+        topLevelImgs.length === picSpecs.length &&
         domIdx < picSpecs.length &&
         !usedIndices.has(domIdx)
       ) {
@@ -273,6 +356,16 @@ export function postProcessSlideDom(
       }
       if (matchedIdx !== -1) {
         usedIndices.add(matchedIdx);
+        const target = picSpecs[matchedIdx].mediaTarget;
+        const dataUri = target ? spec.mediaDataUris.get(target) : undefined;
+        if (
+          dataUri &&
+          (!img.getAttribute("src") ||
+            img.getAttribute("src") === "undefined" ||
+            img.src.endsWith("/undefined"))
+        ) {
+          img.src = dataUri;
+        }
       }
       applyXmlSpecToPicContainer(
         img,
@@ -297,6 +390,50 @@ export function getSlideElements(root: ParentNode): HTMLElement[] {
   return [];
 }
 
+function reorderRenderedSlidesBySldIdLst(
+  mount: HTMLElement,
+  pkgInfo: ParsedPptxPackageInfo
+) {
+  const wrapperRoot = mount.querySelector<HTMLElement>(".pptx-preview-wrapper");
+  if (!wrapperRoot) return;
+  const rendered = Array.from(
+    wrapperRoot.querySelectorAll<HTMLElement>(".pptx-preview-slide-wrapper")
+  );
+  if (rendered.length !== pkgInfo.slideSpecs.length || rendered.length <= 1) {
+    return;
+  }
+
+  // pptx-preview orders slides by the numeric part of slideN.xml
+  const numericOrder = [...pkgInfo.slideSpecs].sort((a, b) => {
+    const na = Number.parseInt(
+      /slide(\d+)\.xml$/i.exec(a.slidePath ?? "")?.[1] ?? String(a.slideIndex),
+      10
+    );
+    const nb = Number.parseInt(
+      /slide(\d+)\.xml$/i.exec(b.slidePath ?? "")?.[1] ?? String(b.slideIndex),
+      10
+    );
+    return na - nb;
+  });
+
+  const isSameOrder = numericOrder.every(
+    (s, i) => s.slideIndex === pkgInfo.slideSpecs[i].slideIndex
+  );
+  if (isSameOrder) return;
+
+  const elBySlidePath = new Map<string, HTMLElement>();
+  numericOrder.forEach((spec, domIdx) => {
+    if (spec.slidePath && rendered[domIdx]) {
+      elBySlidePath.set(spec.slidePath, rendered[domIdx]);
+    }
+  });
+
+  for (const spec of pkgInfo.slideSpecs) {
+    const el = spec.slidePath ? elBySlidePath.get(spec.slidePath) : null;
+    if (el) wrapperRoot.appendChild(el);
+  }
+}
+
 export async function renderPptxFallbackInShadow(
   mountEl: HTMLElement,
   buffer: ArrayBuffer,
@@ -307,13 +444,21 @@ export async function renderPptxFallbackInShadow(
   const { widthPx, heightPx, widthPt, heightPt } = pkgInfo.dimensions;
   const scale = widthPx / widthPt;
 
-  const slideNames = Object.keys(zip.files)
-    .map((name) => {
-      const m = /^ppt\/slides\/slide(\d+)\.xml$/i.exec(name);
-      return m ? { name, num: Number.parseInt(m[1], 10) } : null;
-    })
-    .filter((v): v is { name: string; num: number } => v !== null)
-    .sort((a, b) => a.num - b.num);
+  const orderedPaths = pkgInfo.slideSpecs
+    .map((s) => s.slidePath)
+    .filter((p): p is string => Boolean(p && zip.files[p]));
+
+  const slideNames =
+    orderedPaths.length > 0
+      ? orderedPaths
+      : Object.keys(zip.files)
+          .map((name) => {
+            const m = /^ppt\/slides\/slide(\d+)\.xml$/i.exec(name);
+            return m ? { name, num: Number.parseInt(m[1], 10) } : null;
+          })
+          .filter((v): v is { name: string; num: number } => v !== null)
+          .sort((a, b) => a.num - b.num)
+          .map((v) => v.name);
 
   if (slideNames.length === 0) return 0;
 
@@ -326,7 +471,7 @@ export async function renderPptxFallbackInShadow(
   const parser = new DOMParser();
 
   for (let idx = 0; idx < slideNames.length; idx++) {
-    const { name, num } = slideNames[idx];
+    const name = slideNames[idx];
     const xml = await zip.files[name].async("text");
     const doc = parser.parseFromString(xml, "application/xml");
     const spec = pkgInfo.slideSpecs[idx];
@@ -339,6 +484,19 @@ export async function renderPptxFallbackInShadow(
     slideCard.style.height = `${heightPx}px`;
     slideCard.style.background = "#ffffff";
     slideCard.style.color = "#0f172a";
+
+    const bgEl = document.createElement("div");
+    bgEl.className = "slide-background";
+    bgEl.style.position = "absolute";
+    bgEl.style.left = "0";
+    bgEl.style.top = "0";
+    bgEl.style.width = "100%";
+    bgEl.style.height = "100%";
+    bgEl.style.zIndex = "0";
+    if (spec?.background) {
+      applyResolvedBackground(bgEl, pkgInfo.dimensions, spec.background);
+    }
+    slideCard.appendChild(bgEl);
 
     const renderPicsIntoLayer = (
       className: string,
@@ -379,13 +537,16 @@ export async function renderPptxFallbackInShadow(
     }
 
     const textLayer = document.createElement("div");
-    textLayer.style.position = "relative";
+    textLayer.style.position = "absolute";
+    textLayer.style.left = "0";
+    textLayer.style.top = "0";
     textLayer.style.zIndex = "4";
-    textLayer.style.padding = "36px 48px";
-    textLayer.style.boxSizing = "border-box";
-    textLayer.style.width = "100%";
-    textLayer.style.height = "100%";
+    textLayer.style.width = `${widthPt}px`;
+    textLayer.style.height = `${heightPt}px`;
+    textLayer.style.transformOrigin = "0 0";
+    textLayer.style.transform = `scale(${scale})`;
 
+    let flowOffsetTop = 36;
     const shapes = Array.from(doc.getElementsByTagName("p:sp"));
     for (const sp of shapes) {
       const ph = sp.getElementsByTagName("p:ph")[0];
@@ -393,30 +554,71 @@ export async function renderPptxFallbackInShadow(
       const isTitle =
         phType === "title" || phType === "ctrTitle" || phType === "subTitle";
 
+      const spPr = sp.getElementsByTagName("p:spPr")[0];
+      const offEl = spPr?.getElementsByTagName("a:off")[0];
+      const extEl = spPr?.getElementsByTagName("a:ext")[0];
+      const xEmu = offEl ? Number.parseInt(offEl.getAttribute("x") ?? "0", 10) : NaN;
+      const yEmu = offEl ? Number.parseInt(offEl.getAttribute("y") ?? "0", 10) : NaN;
+      const cxEmu = extEl ? Number.parseInt(extEl.getAttribute("cx") ?? "0", 10) : 0;
+      const cyEmu = extEl ? Number.parseInt(extEl.getAttribute("cy") ?? "0", 10) : 0;
+
+      const hasBox = Number.isFinite(xEmu) && Number.isFinite(yEmu) && cxEmu > 0 && cyEmu > 0;
+      const box = document.createElement("div");
+      if (hasBox) {
+        box.style.position = "absolute";
+        box.style.left = `${xEmu / 12700}px`;
+        box.style.top = `${yEmu / 12700}px`;
+        box.style.width = `${cxEmu / 12700}px`;
+        box.style.height = `${cyEmu / 12700}px`;
+        box.style.padding = "4px 6px";
+        box.style.boxSizing = "border-box";
+      } else {
+        box.style.position = "relative";
+        box.style.padding = `${flowOffsetTop === 36 ? 36 : 6}px 48px 6px 48px`;
+        flowOffsetTop += 32;
+      }
+
       const paragraphs = Array.from(sp.getElementsByTagName("a:p"));
+      let hasText = false;
       for (const p of paragraphs) {
         const runs = Array.from(p.getElementsByTagName("a:t"))
           .map((t) => t.textContent ?? "")
           .join("")
           .trim();
         if (!runs) continue;
+        hasText = true;
         const el = document.createElement(isTitle ? "h2" : "p");
         el.textContent = runs;
-        el.style.margin = "0 0 10px 0";
+        el.style.margin = "0 0 6px 0";
         el.style.fontSize = isTitle
           ? phType === "subTitle"
             ? "18px"
             : "26px"
           : "16px";
         el.style.fontWeight = isTitle ? "700" : "400";
-        el.style.textAlign = isTitle ? "center" : "left";
-        textLayer.appendChild(el);
+        const pPr = p.getElementsByTagName("a:pPr")[0];
+        const algn = pPr?.getAttribute("algn");
+        el.style.textAlign =
+          algn === "ctr"
+            ? "center"
+            : algn === "r"
+              ? "right"
+              : algn === "just"
+                ? "justify"
+                : isTitle
+                  ? "center"
+                  : "left";
+        box.appendChild(el);
+      }
+      if (hasText) {
+        textLayer.appendChild(box);
       }
     }
 
     if (textLayer.children.length === 0 && !spec?.slidePics.length) {
       const note = document.createElement("p");
-      note.textContent = `Slide ${num}`;
+      note.textContent = `Slide ${idx + 1}`;
+      note.style.padding = "36px 48px";
       note.style.color = "#64748b";
       textLayer.appendChild(note);
     }
@@ -437,7 +639,16 @@ export async function renderPptxDocument(params: {
   applyPagination: (index: number) => void;
   slideIndexToShow: number;
 }): Promise<void> {
-  const pkgInfo = await inspectPptxPackage(params.buffer.slice(0));
+  let normalizedBuffer = params.buffer.slice(0);
+  let pkgInfo: ParsedPptxPackageInfo;
+  try {
+    const prepared = await preparePptxPackageForPreview(normalizedBuffer);
+    normalizedBuffer = prepared.normalizedBuffer;
+    pkgInfo = prepared.pkgInfo;
+  } catch {
+    pkgInfo = await inspectPptxPackage(params.buffer.slice(0));
+  }
+
   params.setSlideDims(pkgInfo.dimensions);
 
   const mount = params.createMount(pkgInfo.dimensions);
@@ -450,15 +661,23 @@ export async function renderPptxDocument(params: {
     ) => PptxPreviewInstance;
   };
 
-  const previewer = pptxMod.init(mount, {
-    width: pkgInfo.dimensions.widthPx,
-    height: pkgInfo.dimensions.heightPx,
-    mode: "list",
-  });
-  params.setInstance(previewer);
-  await previewer.preview(params.buffer.slice(0));
+  let previewer: PptxPreviewInstance | null = null;
+  let slides: HTMLElement[] = [];
 
-  let slides = getSlideElements(mount);
+  try {
+    previewer = pptxMod.init(mount, {
+      width: pkgInfo.dimensions.widthPx,
+      height: pkgInfo.dimensions.heightPx,
+      mode: "list",
+    });
+    params.setInstance(previewer);
+    await previewer.preview(normalizedBuffer.slice(0));
+    slides = getSlideElements(mount);
+  } catch (err) {
+    console.warn("[TrustVault] pptx-preview fell back to local renderer:", err);
+    slides = [];
+  }
+
   const hasValidSlideBoxes =
     slides.length > 0 &&
     slides.some((s) => {
@@ -467,16 +686,19 @@ export async function renderPptxDocument(params: {
     });
 
   if (!hasValidSlideBoxes) {
-    previewer.destroy?.();
+    previewer?.destroy?.();
     params.setInstance(null);
     const fallbackCount = await renderPptxFallbackInShadow(
       mount,
-      params.buffer.slice(0),
+      normalizedBuffer.slice(0),
       pkgInfo
     );
     if (fallbackCount === 0) {
       throw new Error("No slides found in presentation");
     }
+    slides = getSlideElements(mount);
+  } else {
+    reorderRenderedSlidesBySldIdLst(mount, pkgInfo);
     slides = getSlideElements(mount);
   }
 

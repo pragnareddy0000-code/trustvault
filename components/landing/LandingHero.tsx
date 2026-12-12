@@ -1,117 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   Activity,
   ArrowRight,
-  FileText,
-  Lock,
-  Share2,
+  Folder,
   ShieldCheck,
 } from "lucide-react";
-
-function VaultVisualArtwork() {
-  return (
-    <div
-      aria-hidden="true"
-      className="relative mx-auto flex w-full max-w-[460px] items-center justify-center py-4 lg:py-0"
-    >
-      {/* Subtle geometric studio rings */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="h-[340px] w-[340px] rounded-full border border-[#2B2644]/10 bg-white/30 backdrop-blur-[2px] sm:h-[380px] sm:w-[380px]" />
-      </div>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="h-[250px] w-[250px] rounded-full border border-dashed border-[#2B2644]/15 sm:h-[280px] sm:w-[280px]" />
-      </div>
-
-      {/* Layered 3D-inspired metallic & lavender vault stack */}
-      <div className="relative z-10 w-full max-w-[380px]">
-        {/* Back document layer */}
-        <div className="ml-auto w-[86%] translate-y-3 rounded-2xl border border-[#D1D5DB]/80 bg-gradient-to-br from-white to-[#F3F4F6] p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-[#667085]">
-              SHA-256 Verified Object
-            </span>
-            <span className="h-2 w-12 rounded-full bg-[#E5E7EB]" />
-          </div>
-        </div>
-
-        {/* Main vault chamber card */}
-        <div className="relative -mt-2 rounded-[22px] border border-[#2B2644]/15 bg-gradient-to-br from-[#FFFFFF] via-[#F9F9FC] to-[#ECEAF2] p-6 shadow-[0_24px_48px_-16px_rgba(43,38,68,0.18)]">
-          <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2B2644] text-white shadow-sm">
-                <ShieldCheck size={20} strokeWidth={1.75} />
-              </div>
-              <div>
-                <div className="text-[13px] font-semibold text-[#111111]">
-                  Private Vault Chamber
-                </div>
-                <div className="text-[11px] text-[#667085]">
-                  Server-enforced access control
-                </div>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
-              Protected
-            </span>
-          </div>
-
-          {/* Document layers inside vault */}
-          <div className="mt-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 shadow-2xs">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF2F2] text-[#DC2626]">
-                  <FileText size={15} strokeWidth={1.75} />
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate text-[12px] font-semibold text-[#111111]">
-                    Board_Resolution_Q4.pdf
-                  </div>
-                  <div className="text-[11px] text-[#98A2B3]">
-                    Private · 1.8 MB
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full bg-[#ECEAF2] px-2 py-0.5 text-[10px] font-medium text-[#2B2644]">
-                Owner
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 shadow-2xs">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F0FDF4] text-[#15803D]">
-                  <FileText size={15} strokeWidth={1.75} />
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate text-[12px] font-semibold text-[#111111]">
-                    Compensation_Audit.xlsx
-                  </div>
-                  <div className="text-[11px] text-[#98A2B3]">
-                    View Once · Expires 24h
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full bg-[#F0FDF4] px-2 py-0.5 text-[10px] font-medium text-[#15803D]">
-                Scoped
-              </span>
-            </div>
-          </div>
-
-          {/* Metallic seal bar */}
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-[#2B2644] px-4 py-3 text-white">
-            <div className="flex items-center gap-2 text-[12px] font-medium">
-              <Lock size={14} strokeWidth={1.75} />
-              <span>Append-Only SHA-256 Audit</span>
-            </div>
-            <span className="font-mono text-[11px] text-white/75">
-              Verified
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function LandingHero({
   isAuthenticated,
@@ -125,63 +19,85 @@ export function LandingHero({
       id="home"
       className="mx-auto w-full max-w-[88rem] px-4 pt-2 pb-10 sm:px-6 lg:px-8"
     >
-      <div className="relative overflow-hidden rounded-[24px] border border-[#E5E7EB] bg-[radial-gradient(ellipse_85%_80%_at_90%_20%,#ECEAF2_0%,#F3F2F8_42%,#F9FAFB_100%)] px-6 py-12 sm:px-10 sm:py-16 lg:min-h-[640px] lg:px-14 lg:py-20">
-        <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-7">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#2B2644]/15 bg-white/80 px-3.5 py-1 text-[13px] font-medium text-[#2B2644]">
-              Your digital security, simplified.
-            </p>
+      <div className="relative overflow-hidden rounded-[24px] border border-[#E5E7EB] bg-[#F4F2FA] px-6 py-10 sm:px-10 sm:py-14 lg:flex lg:min-h-[620px] lg:flex-col lg:justify-between lg:px-14 lg:py-16">
+        {/* Background vault artwork matching the provided hero design */}
+        <Image
+          src="/images/hero-vault-bg.jpg"
+          alt=""
+          fill
+          priority
+          sizes="(max-width: 1408px) 100vw, 1408px"
+          aria-hidden="true"
+          className="pointer-events-none object-cover object-[78%_center] select-none lg:object-right"
+        />
 
-            <h1 className="mt-6 text-[44px] leading-[1.03] font-semibold tracking-[-0.035em] text-[#111111] sm:text-[58px] lg:text-[72px]">
-              Your Documents.
-              <br />
-              Your Control.
-            </h1>
+        {/* Soft readability scrim on smaller viewports where text overlaps artwork */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F6F4FB]/92 via-[#F6F4FB]/72 to-transparent lg:hidden"
+        />
 
-            <p className="mt-6 max-w-xl text-[16px] leading-[1.6] text-[#667085] sm:text-[17px]">
-              Store, manage and share sensitive documents with confidence.
-              TrustVault brings your digital files, access permissions and
-              activity into one secure workspace.
-            </p>
+        <div className="relative z-10 max-w-xl pt-2 lg:pt-8">
+          <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.11em] text-[#4E4869] uppercase sm:text-[12px]">
+            <ShieldCheck
+              size={14}
+              strokeWidth={1.9}
+              className="shrink-0 text-[#4E4869]"
+              aria-hidden="true"
+            />
+            <span>Your digital security, simplified</span>
+          </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              <Link
-                href={vaultHref}
-                className="inline-flex h-12 items-center gap-3 rounded-full bg-[#111111] pr-2.5 pl-6 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-[#292929]"
-              >
-                <span>Open Your Vault</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#111111]">
-                  <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-                </span>
-              </Link>
+          <h1 className="mt-5 text-[42px] leading-[1.03] font-semibold tracking-[-0.035em] text-[#111111] sm:text-[56px] lg:text-[68px]">
+            Your documents.
+            <br />
+            Your control.
+          </h1>
 
-              <a
-                href="#features"
-                className="inline-flex h-12 items-center justify-center rounded-full border border-[#D1D5DB] bg-white px-6 text-[15px] font-medium text-[#111111] transition-colors duration-150 hover:bg-[#F9FAFB]"
-              >
-                Explore Features
-              </a>
-            </div>
+          <p className="mt-5 max-w-[440px] text-[15px] leading-[1.55] text-[#5C6070] sm:text-[16px]">
+            Organize important files and review your document activity, all from
+            one workspace.
+          </p>
 
-            <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-[#E5E7EB]/80 pt-6 text-[13px] font-medium text-[#667085]">
-              <span className="inline-flex items-center gap-2">
-                <Lock size={15} strokeWidth={1.75} className="text-[#2B2644]" aria-hidden="true" />
-                <span>Secure Storage</span>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href={vaultHref}
+              className="inline-flex h-12 items-center gap-3 rounded-full bg-[#111111] pr-2.5 pl-6 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#292929]"
+            >
+              <span>Open Your Vault</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#111111]">
+                <ArrowRight size={15} strokeWidth={2} aria-hidden="true" />
               </span>
-              <span className="inline-flex items-center gap-2">
-                <Share2 size={15} strokeWidth={1.75} className="text-[#2B2644]" aria-hidden="true" />
-                <span>Controlled Sharing</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Activity size={15} strokeWidth={1.75} className="text-[#2B2644]" aria-hidden="true" />
-                <span>Activity Monitoring</span>
-              </span>
-            </div>
+            </Link>
+
+            <a
+              href="#features"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-[#111111]/45 bg-white/30 px-6 text-[14px] font-medium text-[#111111] backdrop-blur-[2px] transition-colors duration-150 hover:bg-white/65"
+            >
+              Explore Features
+            </a>
           </div>
+        </div>
 
-          <div className="lg:col-span-5">
-            <VaultVisualArtwork />
-          </div>
+        <div className="relative z-10 mt-12 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-[#111111]/10 pt-5 text-[13px] font-medium text-[#4A4E5A] lg:mt-16">
+          <span className="inline-flex items-center gap-2">
+            <Folder
+              size={15}
+              strokeWidth={1.75}
+              className="text-[#4E4869]"
+              aria-hidden="true"
+            />
+            <span>Document organization</span>
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <Activity
+              size={15}
+              strokeWidth={1.75}
+              className="text-[#4E4869]"
+              aria-hidden="true"
+            />
+            <span>Activity monitoring</span>
+          </span>
         </div>
       </div>
     </section>

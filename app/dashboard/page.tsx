@@ -15,7 +15,7 @@ export default async function DashboardOverviewPage() {
 
   const [stats, activity, recentDocRows] = await Promise.all([
     getAccountStats(user.id),
-    getMyRecentActivity(user, 8),
+    getMyRecentActivity(user, 50),
     db
       .select({
         id: documents.id,

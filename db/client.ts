@@ -5,6 +5,7 @@ import * as schema from "./schema";
 
 const globalForDb = globalThis as unknown as {
   trustvaultPool?: Pool;
+  trustvaultDb?: ReturnType<typeof drizzle<typeof schema>>;
 };
 
 export function normalizePgConnectionString(rawUrl: string): string {
@@ -35,8 +36,8 @@ function createPool(): Pool {
 
   return new Pool({
     connectionString,
-    max: 10,
-    idleTimeoutMillis: 30_000,
+    max: 15,
+    idleTimeoutMillis: 300_000,
     connectionTimeoutMillis: 10_000,
     ssl: connectionString.includes("localhost")
       ? undefined
@@ -51,10 +52,16 @@ export function getPool(): Pool {
   return globalForDb.trustvaultPool;
 }
 
+function getDbInstance(): ReturnType<typeof drizzle<typeof schema>> {
+  if (!globalForDb.trustvaultDb) {
+    globalForDb.trustvaultDb = drizzle(getPool(), { schema });
+  }
+  return globalForDb.trustvaultDb;
+}
+
 export const db = new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
   get(_target, prop, receiver) {
-    const instance = drizzle(getPool(), { schema });
-    return Reflect.get(instance, prop, receiver);
+    return Reflect.get(getDbInstance(), prop, receiver);
   },
 });
 

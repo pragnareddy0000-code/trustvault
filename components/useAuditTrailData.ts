@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useLiveSync } from "@/components/RealtimeProvider";
 import type { UnifiedAuditRow } from "@/components/AuditTable";
 import type {
-  AuditDashboardTab,
   AuditSummaryRange,
   AuditSummaryResult,
 } from "@/lib/audit/summary";
@@ -31,16 +30,11 @@ function escapeCsvCell(value: string): string {
 
 export function exportAuditRowsCsv(
   rows: UnifiedAuditRow[],
-  activeTab: AuditDashboardTab,
   range: AuditSummaryRange
 ): void {
-  const header = ["Status", "Item", "Action", "User", "Time", "Entry"];
+  const header = ["Status", "Item", "Action", "User", "Time"];
   const lines = [header.map(escapeCsvCell).join(",")];
   for (const r of rows) {
-    const entry =
-      r.seq !== null
-        ? `#${r.seq}${r.entryHash ? ` (${r.entryHash.slice(0, 12)})` : ""}`
-        : "";
     lines.push(
       [
         r.status,
@@ -48,7 +42,6 @@ export function exportAuditRowsCsv(
         r.actionLabel,
         r.user,
         new Date(r.timestamp).toISOString(),
-        entry,
       ]
         .map(escapeCsvCell)
         .join(",")
@@ -61,7 +54,7 @@ export function exportAuditRowsCsv(
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `trustvault-audit-${activeTab}-${range}.csv`;
+  link.download = `trustvault-audit-${range}.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -83,11 +76,10 @@ function extractRepairErrorMessage(
 export function useAuditTrailData(params: {
   isAdmin: boolean;
   ownedDocs: OwnedDocOption[];
-  activeTab: AuditDashboardTab;
   range: AuditSummaryRange;
   selectedDocId: string;
 }) {
-  const { isAdmin, ownedDocs, activeTab, range, selectedDocId } = params;
+  const { isAdmin, ownedDocs, range, selectedDocId } = params;
 
   const [liveDocs, setLiveDocs] = useState<OwnedDocOption[] | null>(null);
   const [summary, setSummary] = useState<AuditSummaryResult | null>(null);
@@ -101,7 +93,7 @@ export function useAuditTrailData(params: {
 
   const fetchSummary = useCallback(async () => {
     try {
-      const qs = new URLSearchParams({ range, tab: activeTab });
+      const qs = new URLSearchParams({ range });
       if (selectedDocId) qs.set("documentId", selectedDocId);
       const res = await fetch(`/api/audit/summary?${qs.toString()}`, {
         cache: "no-store",
@@ -114,11 +106,18 @@ export function useAuditTrailData(params: {
     } finally {
       setSummaryLoading(false);
     }
-  }, [activeTab, range, selectedDocId]);
+  }, [range, selectedDocId]);
 
   useEffect(() => {
-    setSummaryLoading(true);
-    void fetchSummary();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setSummaryLoading(true);
+      void fetchSummary();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchSummary]);
 
   const handleVerify = useCallback(async () => {
@@ -137,7 +136,14 @@ export function useAuditTrailData(params: {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) void handleVerify();
+    if (!isAdmin) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void handleVerify();
+    });
+    return () => {
+      active = false;
+    };
   }, [isAdmin, handleVerify]);
 
   const handleRepair = useCallback(async () => {

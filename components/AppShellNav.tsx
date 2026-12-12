@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TrustVaultLogo } from "@/components/ui/TrustVaultLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { LiveBadge } from "@/components/LiveBadge";
 import type { NavItem } from "./appShellNavItems";
 
 export type SignOutHandler = () => Promise<{ error?: string } | void>;
@@ -554,10 +553,6 @@ export function TopHeaderBar({
             className="h-9 w-52 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] pr-3 pl-9 text-[13px] text-[#111111] placeholder-[#98A2B3] transition focus:border-[#2B2644] focus:bg-white focus:outline-none lg:w-64"
           />
         </form>
-
-        <div className="hidden md:block">
-          <LiveBadge />
-        </div>
 
         <AccountDropdown
           userId={userId}

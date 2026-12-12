@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, LogIn, LogOut } from "lucide-react";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { SessionAuditItem } from "./AuditTable";
 import {
@@ -45,13 +46,8 @@ function SessionSlotCard({
           <p className="tabular-nums mt-2 text-[13px] font-semibold text-[#111111]">
             {formatLocalTimestamp(event.createdAt)}
           </p>
-          <p className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#98A2B3]">
-            <span className="truncate">
-              {formatSessionSource(event.metadata ?? {}, event.action)}
-            </span>
-            <span className="tabular-nums shrink-0 font-mono">
-              #{event.seq}
-            </span>
+          <p className="mt-1 truncate text-[11px] text-[#98A2B3]">
+            {formatSessionSource(event.metadata ?? {}, event.action)}
           </p>
         </>
       ) : (
@@ -130,21 +126,18 @@ export function SessionHistoryPanel({
 
         {isAdmin && sessionUserEmails.length > 1 && (
           <div>
-            <label htmlFor="audit-session-user" className="sr-only">
-              Select user session history
-            </label>
-            <select
+            <SelectDropdown
               id="audit-session-user"
+              ariaLabel="Select user session history"
               value={activeSessionEmail}
-              onChange={(e) => onSelectSessionEmail(e.target.value)}
-              className="tv-input max-w-[240px] py-1.5 text-[12px]"
-            >
-              {sessionUserEmails.map((email) => (
-                <option key={email} value={email}>
-                  {email}
-                </option>
-              ))}
-            </select>
+              options={sessionUserEmails.map((email) => ({
+                value: email,
+                label: email,
+              }))}
+              onChange={onSelectSessionEmail}
+              align="end"
+              className="min-h-[34px] max-w-[240px] py-1 text-[12px]"
+            />
           </div>
         )}
       </div>
@@ -183,14 +176,8 @@ export function SessionHistoryPanel({
                     <th scope="col" className="px-4 py-2.5 font-medium">
                       Details
                     </th>
-                    <th scope="col" className="px-4 py-2.5 font-medium">
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">
                       Time
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-4 py-2.5 text-right font-medium"
-                    >
-                      Entry
                     </th>
                   </tr>
                 </thead>
@@ -211,14 +198,8 @@ export function SessionHistoryPanel({
                         <td className="px-4 py-2.5 text-[#667085]">
                           {formatSessionSource(ev.metadata ?? {}, ev.action)}
                         </td>
-                        <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[#111111]">
+                        <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-right text-[#111111]">
                           {formatLocalTimestamp(ev.createdAt)}
-                        </td>
-                        <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-right font-mono">
-                          <span className="text-[#111111]">#{ev.seq}</span>
-                          <span className="ml-2 text-[#98A2B3]">
-                            {ev.entryHash.slice(0, 8)}
-                          </span>
                         </td>
                       </tr>
                     );

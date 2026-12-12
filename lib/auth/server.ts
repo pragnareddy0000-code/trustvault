@@ -17,6 +17,7 @@ export function getAuth() {
       baseUrl,
       cookies: {
         secret,
+        sessionDataTtl: 3600,
       },
     });
   }

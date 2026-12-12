@@ -59,11 +59,19 @@ export function useLiveSync(
 ) {
   const ctx = useContext(LiveSyncBusContext);
   const onSyncRef = useRef(onSync);
-  onSyncRef.current = onSync;
+  useEffect(() => {
+    onSyncRef.current = onSync;
+  }, [onSync]);
 
   const eventTypesKey = options?.eventTypes?.join(",") ?? "";
   const documentId = options?.documentId;
-  const intervalMs = options?.intervalMs ?? 2500;
+  const requestedIntervalMs = options?.intervalMs;
+  const effectiveIntervalMs =
+    requestedIntervalMs !== undefined
+      ? requestedIntervalMs
+      : ctx?.status === "live"
+        ? 25_000
+        : 2_500;
   const enabled = options?.enabled ?? true;
 
   useEffect(() => {
@@ -73,7 +81,10 @@ export function useLiveSync(
       ? new Set(eventTypesKey.split(",") as LiveEventType[])
       : null;
 
+    let lastSyncAt = Date.now();
+
     const runSafe = (event?: LiveEventPayload) => {
+      lastSyncAt = Date.now();
       try {
         void Promise.resolve(onSyncRef.current(event)).catch(() => {});
       } catch {
@@ -92,7 +103,10 @@ export function useLiveSync(
     const unsubscribe = ctx ? ctx.subscribe(handleEvent) : () => {};
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === "visible") {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastSyncAt > 1_500
+      ) {
         runSafe();
       }
     };
@@ -101,12 +115,15 @@ export function useLiveSync(
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     const timer =
-      intervalMs > 0
+      effectiveIntervalMs > 0
         ? setInterval(() => {
-            if (document.visibilityState === "visible") {
+            if (
+              document.visibilityState === "visible" &&
+              Date.now() - lastSyncAt >= effectiveIntervalMs - 250
+            ) {
               runSafe();
             }
-          }, intervalMs)
+          }, effectiveIntervalMs)
         : null;
 
     return () => {
@@ -115,7 +132,7 @@ export function useLiveSync(
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       if (timer) clearInterval(timer);
     };
-  }, [ctx, documentId, enabled, eventTypesKey, intervalMs]);
+  }, [ctx, documentId, effectiveIntervalMs, enabled, eventTypesKey]);
 }
 
 export function TrustVaultRealtimeProvider({

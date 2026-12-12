@@ -1,6 +1,10 @@
 export type LiveEventType =
   | "document:created"
+  | "document:updated"
   | "document:deleted"
+  | "folder:created"
+  | "folder:updated"
+  | "folder:deleted"
   | "share:created"
   | "share:updated"
   | "share:revoked"

@@ -5,6 +5,7 @@ import {
   Download,
   Eye,
   FileText,
+  FolderInput,
   Info,
   MoreHorizontal,
   Share2,
@@ -33,6 +34,7 @@ import {
 export interface DocumentListItem {
   id: string;
   shareId?: string;
+  folderId?: string | null;
   title: string;
   originalFilename: string;
   mimeType: string;
@@ -49,12 +51,14 @@ export function DocumentActionMenu({
   doc,
   mode,
   onShare,
+  onMoveToFolder,
   onViewDetails,
   onDelete,
 }: {
   doc: DocumentListItem;
   mode: "owned" | "shared";
   onShare?: (doc: DocumentListItem) => void;
+  onMoveToFolder?: (doc: DocumentListItem) => void;
   onViewDetails?: (doc: DocumentListItem) => void;
   onDelete?: (doc: DocumentListItem) => void;
 }) {
@@ -95,6 +99,13 @@ export function DocumentActionMenu({
           </DropdownMenuItem>
         )}
 
+        {mode === "owned" && onMoveToFolder && (
+          <DropdownMenuItem onClick={() => onMoveToFolder(doc)}>
+            <FolderInput size={14} strokeWidth={1.75} />
+            <span>Move to folder</span>
+          </DropdownMenuItem>
+        )}
+
         {onViewDetails && (
           <DropdownMenuItem onClick={() => onViewDetails(doc)}>
             <Info size={14} strokeWidth={1.75} />
@@ -123,12 +134,14 @@ export function DocumentGrid({
   documents,
   mode,
   onShare,
+  onMoveToFolder,
   onViewDetails,
   onDelete,
 }: {
   documents: DocumentListItem[];
   mode: "owned" | "shared";
   onShare?: (doc: DocumentListItem) => void;
+  onMoveToFolder?: (doc: DocumentListItem) => void;
   onViewDetails?: (doc: DocumentListItem) => void;
   onDelete?: (doc: DocumentListItem) => void;
 }) {
@@ -159,6 +172,7 @@ export function DocumentGrid({
                   doc={doc}
                   mode={mode}
                   onShare={onShare}
+                  onMoveToFolder={onMoveToFolder}
                   onViewDetails={onViewDetails}
                   onDelete={onDelete}
                 />
@@ -228,12 +242,14 @@ export function DocumentTable({
   documents,
   mode,
   onShare,
+  onMoveToFolder,
   onViewDetails,
   onDelete,
 }: {
   documents: DocumentListItem[];
   mode: "owned" | "shared";
   onShare?: (doc: DocumentListItem) => void;
+  onMoveToFolder?: (doc: DocumentListItem) => void;
   onViewDetails?: (doc: DocumentListItem) => void;
   onDelete?: (doc: DocumentListItem) => void;
 }) {
@@ -373,6 +389,7 @@ export function DocumentTable({
                         doc={doc}
                         mode={mode}
                         onShare={onShare}
+                        onMoveToFolder={onMoveToFolder}
                         onViewDetails={onViewDetails}
                         onDelete={onDelete}
                       />

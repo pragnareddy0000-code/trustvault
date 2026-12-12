@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Download,
   ExternalLink,
@@ -120,13 +122,14 @@ export function OverviewCards({
     title: string;
   } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [activityPage, setActivityPage] = useState(1);
 
   const refreshOverview = useCallback(async () => {
     try {
       const [statsRes, docsRes, actRes] = await Promise.all([
         fetch("/api/me/stats", { cache: "no-store" }),
         fetch("/api/documents?scope=owned", { cache: "no-store" }),
-        fetch("/api/me/activity?limit=8", { cache: "no-store" }),
+        fetch("/api/me/activity?limit=50", { cache: "no-store" }),
       ]);
 
       if (statsRes.ok) {
@@ -552,7 +555,7 @@ export function OverviewCards({
             </Link>
           </div>
 
-          <div className="flex-1 p-5">
+          <div className="flex flex-1 flex-col justify-between p-5">
             {activity.length === 0 ? (
               <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
                 <Activity
@@ -569,42 +572,107 @@ export function OverviewCards({
                 </p>
               </div>
             ) : (
-              <ul className="space-y-4">
-                {activity.slice(0, 6).map((item, idx) => {
-                  const Icon = ACTIVITY_ICONS[item.action] ?? LogIn;
-                  return (
-                    <li
-                      key={`${item.action}-${item.createdAt}-${idx}`}
-                      className="flex items-start gap-3"
-                    >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F9FAFB] text-[#2B2644]">
-                        <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-[13px] font-medium text-[#111111]">
-                            {formatActivityTitle(item.action)}
-                          </span>
-                          <time
-                            dateTime={item.createdAt}
-                            className="tabular-nums shrink-0 text-[11px] text-[#98A2B3]"
+              (() => {
+                const activityTotalPages = Math.max(
+                  1,
+                  Math.ceil(activity.length / 10)
+                );
+                const safeActivityPage = Math.min(
+                  activityPage,
+                  activityTotalPages
+                );
+                const activityStart = (safeActivityPage - 1) * 10;
+                const pagedActivity = activity.slice(
+                  activityStart,
+                  activityStart + 10
+                );
+                return (
+                  <>
+                    <ul className="space-y-4">
+                      {pagedActivity.map((item, idx) => {
+                        const Icon = ACTIVITY_ICONS[item.action] ?? LogIn;
+                        return (
+                          <li
+                            key={`${item.action}-${item.createdAt}-${activityStart + idx}`}
+                            className="flex items-start gap-3"
                           >
-                            {formatRelativeTime(item.createdAt, nowMs)}
-                          </time>
+                            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F9FAFB] text-[#2B2644]">
+                              <Icon
+                                size={14}
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="text-[13px] font-medium text-[#111111]">
+                                  {formatActivityTitle(item.action)}
+                                </span>
+                                <time
+                                  dateTime={item.createdAt}
+                                  className="tabular-nums shrink-0 text-[11px] text-[#98A2B3]"
+                                >
+                                  {formatRelativeTime(item.createdAt, nowMs)}
+                                </time>
+                              </div>
+                              {item.documentTitle && (
+                                <p className="truncate text-[12px] font-medium text-[#2B2644]">
+                                  {item.documentTitle}
+                                </p>
+                              )}
+                              <p className="text-[12px] text-[#667085]">
+                                {item.summary}
+                              </p>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    {activityTotalPages > 1 && (
+                      <div className="mt-4 flex items-center justify-between border-t border-[#E5E7EB] pt-3 text-[12px] text-[#667085]">
+                        <span className="tabular-nums">
+                          Page {safeActivityPage} of {activityTotalPages}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={safeActivityPage <= 1}
+                            onClick={() =>
+                              setActivityPage((prev) => Math.max(1, prev - 1))
+                            }
+                            aria-label="Previous recent activity page"
+                            className="tv-btn-secondary min-h-[28px] px-2 py-1 text-[11px]"
+                          >
+                            <ChevronLeft
+                              size={13}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={safeActivityPage >= activityTotalPages}
+                            onClick={() =>
+                              setActivityPage((prev) =>
+                                Math.min(activityTotalPages, prev + 1)
+                              )
+                            }
+                            aria-label="Next recent activity page"
+                            className="tv-btn-secondary min-h-[28px] px-2 py-1 text-[11px]"
+                          >
+                            <ChevronRight
+                              size={13}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </button>
                         </div>
-                        {item.documentTitle && (
-                          <p className="truncate text-[12px] font-medium text-[#2B2644]">
-                            {item.documentTitle}
-                          </p>
-                        )}
-                        <p className="text-[12px] text-[#667085]">
-                          {item.summary}
-                        </p>
                       </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                    )}
+                  </>
+                );
+              })()
             )}
           </div>
         </section>

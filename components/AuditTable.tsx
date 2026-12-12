@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "@neon/realtime-react";
 import type { SealedLiveQuery } from "@neon/realtime/client";
-import { ClipboardList } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { AuditDashboardTab } from "@/lib/audit/summary";
 import { SessionHistoryPanel } from "./AuditSessionHistory";
@@ -18,6 +18,9 @@ import {
   computeUserSessionHistory,
 } from "./auditTableUtils";
 import { useLiveSync, useRealtimeEnabled } from "./RealtimeProvider";
+
+const LOGS_PER_PAGE = 10;
+const SERVER_BATCH_SIZE = 100;
 
 export interface AuditEntryItem {
   seq: number;
@@ -145,7 +148,7 @@ export function AuditTable({
   enableRealtime = true,
   isAdmin = false,
   currentUserEmail,
-  activeTab = "authorized",
+  activeTab = "all",
   brokenSeq = null,
   refreshKey = 0,
   searchQuery,
@@ -182,31 +185,42 @@ export function AuditTable({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [limit, setLimit] = useState(50);
-  const [hasMore, setHasMore] = useState(false);
+  const [serverOffset, setServerOffset] = useState(0);
+  const [hasMoreServer, setHasMoreServer] = useState(false);
+  const [page, setPage] = useState(1);
   const [internalSearch, setInternalSearch] = useState("");
   const [eventFilter, setEventFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedRow, setSelectedRow] = useState<UnifiedAuditRow | null>(null);
 
   const query = searchQuery ?? internalSearch;
-  const setQuery = onSearchChange ?? setInternalSearch;
+  const setQuery = useCallback(
+    (next: string) => {
+      setPage(1);
+      if (onSearchChange) {
+        onSearchChange(next);
+      } else {
+        setInternalSearch(next);
+      }
+    },
+    [onSearchChange]
+  );
 
   const buildPageEndpoint = useCallback(
-    (nextLimit: number) => {
+    (offset: number) => {
       const sep = endpoint.includes("?") ? "&" : "?";
       const actionParam =
         activeTab === "alerts" ? "&action=access_denied" : "";
-      return `${endpoint}${sep}limit=${nextLimit}&offset=0${actionParam}`;
+      return `${endpoint}${sep}limit=${SERVER_BATCH_SIZE}&offset=${offset}${actionParam}`;
     },
     [activeTab, endpoint]
   );
 
   const fetchEntries = useCallback(
-    async (requestedLimit = limit) => {
+    async (offset = 0, append = false) => {
       try {
         setError(null);
-        const res = await fetch(buildPageEndpoint(requestedLimit), {
+        const res = await fetch(buildPageEndpoint(offset), {
           cache: "no-store",
         });
         if (!res.ok) {
@@ -215,10 +229,21 @@ export function AuditTable({
         }
         const data = await res.json();
         const nextEntries = (data.entries ?? []) as AuditEntryItem[];
-        setEntries(nextEntries);
-        setExpiredShares(data.expiredShares ?? []);
-        setSessionEvents((data.sessionEvents ?? []) as SessionAuditItem[]);
-        setHasMore(nextEntries.length >= requestedLimit && requestedLimit < 100);
+        setEntries((prev) => {
+          if (!append) return nextEntries;
+          const seen = new Set(prev.map((item) => item.seq));
+          const merged = [...prev];
+          for (const item of nextEntries) {
+            if (!seen.has(item.seq)) merged.push(item);
+          }
+          return merged;
+        });
+        if (!append) {
+          setExpiredShares(data.expiredShares ?? []);
+          setSessionEvents((data.sessionEvents ?? []) as SessionAuditItem[]);
+        }
+        setServerOffset(offset + nextEntries.length);
+        setHasMoreServer(nextEntries.length >= SERVER_BATCH_SIZE);
       } catch {
         setError("Network error while loading audit activity.");
       } finally {
@@ -226,14 +251,20 @@ export function AuditTable({
         setLoadingMore(false);
       }
     },
-    [buildPageEndpoint, limit]
+    [buildPageEndpoint]
   );
 
   useEffect(() => {
-    void fetchEntries(limit);
-  }, [fetchEntries, limit, refreshKey]);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void fetchEntries(0, false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchEntries, refreshKey]);
 
-  useLiveSync(() => fetchEntries(limit), {
+  useLiveSync(() => fetchEntries(0, false), {
     documentId,
     eventTypes: [
       "audit:created",
@@ -278,6 +309,14 @@ export function AuditTable({
     onFilteredRowsChange?.(unifiedRows);
   }, [onFilteredRowsChange, unifiedRows]);
 
+  const totalPages = Math.max(1, Math.ceil(unifiedRows.length / LOGS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * LOGS_PER_PAGE;
+  const pagedRows = useMemo(
+    () => unifiedRows.slice(startIndex, startIndex + LOGS_PER_PAGE),
+    [unifiedRows, startIndex]
+  );
+
   const sessionUserEmails = useMemo(() => {
     const unique = new Set<string>();
     if (currentUserEmail) unique.add(currentUserEmail);
@@ -314,7 +353,7 @@ export function AuditTable({
   return (
     <div className="space-y-5">
       {enableRealtime && realtimeConfigured && (
-        <NeonAuditListener onChange={() => void fetchEntries(limit)} />
+        <NeonAuditListener onChange={() => void fetchEntries(0, false)} />
       )}
 
       {showSessionPanel && (
@@ -335,16 +374,22 @@ export function AuditTable({
             query={query}
             onQueryChange={setQuery}
             eventFilter={eventFilter}
-            onEventFilterChange={setEventFilter}
+            onEventFilterChange={(next) => {
+              setPage(1);
+              setEventFilter(next);
+            }}
             statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
+            onStatusFilterChange={(next) => {
+              setPage(1);
+              setStatusFilter(next);
+            }}
             searchInputRef={searchInputRef}
           />
 
           {error && (
             <AuditTableErrorBanner
               error={error}
-              onRetry={() => void fetchEntries(limit)}
+              onRetry={() => void fetchEntries(0, false)}
             />
           )}
 
@@ -366,25 +411,61 @@ export function AuditTable({
             />
           ) : (
             <AuditRowsTable
-              rows={unifiedRows}
+              rows={pagedRows}
               brokenSeq={brokenSeq}
               onSelectRow={setSelectedRow}
             />
           )}
 
-          {hasMore && !loading && (
-            <div className="border-t border-[#E5E7EB] px-5 py-3 text-center">
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() => {
-                  setLoadingMore(true);
-                  setLimit((prev) => Math.min(prev + 50, 100));
-                }}
-                className="tv-btn-secondary min-h-[34px] px-4 text-[12px]"
-              >
-                {loadingMore ? "Loading..." : "Load more"}
-              </button>
+          {!loading && unifiedRows.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] px-5 py-3 text-[12px] text-[#667085]">
+              <span className="tabular-nums">
+                Showing {startIndex + 1}–
+                {Math.min(startIndex + LOGS_PER_PAGE, unifiedRows.length)} of{" "}
+                {unifiedRows.length}
+              </span>
+
+              <div className="flex items-center gap-2">
+                {safePage >= totalPages && hasMoreServer && (
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={() => {
+                      setLoadingMore(true);
+                      void fetchEntries(serverOffset, true);
+                    }}
+                    className="tv-btn-secondary min-h-[32px] px-3 py-1 text-[12px]"
+                  >
+                    {loadingMore ? "Loading..." : "Load older logs"}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                  className="tv-btn-secondary min-h-[32px] px-2.5 py-1 text-[12px]"
+                >
+                  <ChevronLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Previous</span>
+                </button>
+
+                <span className="tabular-nums px-1.5 font-medium text-[#111111]">
+                  Page {safePage} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setPage((prev) => Math.min(totalPages, prev + 1))
+                  }
+                  className="tv-btn-secondary min-h-[32px] px-2.5 py-1 text-[12px]"
+                >
+                  <span>Next</span>
+                  <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
         </section>

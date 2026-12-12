@@ -107,20 +107,23 @@ export function useDocumentDetail(documentId: string) {
   }, []);
 
   useEffect(() => {
-    void loadDocument();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void loadDocument();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadDocument]);
 
   useEffect(() => {
     if (!shareExpiresAt) return;
     const delay = new Date(shareExpiresAt).getTime() - Date.now();
-    if (delay <= 0) {
-      void loadDocument();
-      return;
-    }
-    if (delay > 2_147_483_647) return;
+    const waitMs = delay <= 0 ? 0 : delay + 100;
+    if (waitMs > 2_147_483_647) return;
     const timer = setTimeout(() => {
       void loadDocument();
-    }, delay + 100);
+    }, waitMs);
     return () => clearTimeout(timer);
   }, [loadDocument, shareExpiresAt]);
 
