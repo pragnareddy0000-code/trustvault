@@ -54,6 +54,7 @@ export default async function ProfilePage({
   return (
     <ProfileClient
       userId={user.id}
+      initialAvatarUrl={user.avatarUrl ?? null}
       initialName={user.name ?? ""}
       email={user.email}
       role={user.role}

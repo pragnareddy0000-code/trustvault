@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertCircle, Info, Search, X } from "lucide-react";
-import { NativeDialog } from "@/components/ui/NativeDialog";
+import { AlertCircle, Search } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDateTime } from "@/lib/utils/format";
@@ -133,15 +132,13 @@ export function AuditTableErrorBanner({
 export function AuditRowsTable({
   rows,
   brokenSeq,
-  onSelectRow,
 }: {
   rows: UnifiedAuditRow[];
   brokenSeq: number | null;
-  onSelectRow: (row: UnifiedAuditRow) => void;
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[800px] text-left text-[13px]">
+      <table className="w-full min-w-[720px] text-left text-[13px]">
         <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[12px] font-medium text-[#667085]">
           <tr>
             <th scope="col" className="px-5 py-3">
@@ -156,11 +153,8 @@ export function AuditRowsTable({
             <th scope="col" className="px-4 py-3">
               Resource
             </th>
-            <th scope="col" className="px-4 py-3">
+            <th scope="col" className="px-5 py-3">
               Status
-            </th>
-            <th scope="col" className="px-5 py-3 text-right">
-              Details
             </th>
           </tr>
         </thead>
@@ -209,23 +203,11 @@ export function AuditRowsTable({
                   {row.item}
                 </td>
 
-                <td className="whitespace-nowrap px-4 py-3">
+                <td className="whitespace-nowrap px-5 py-3">
                   <StatusBadge
                     label={row.status === "Allowed" ? "Success" : row.status}
                     tone={statusTone}
                   />
-                </td>
-
-                <td className="whitespace-nowrap px-5 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onSelectRow(row)}
-                    aria-label={`Inspect details for ${row.actionLabel}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-[12px] font-medium text-[#111111] transition hover:bg-[#F9FAFB]"
-                  >
-                    <Info size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Details</span>
-                  </button>
                 </td>
               </tr>
             );
@@ -233,101 +215,5 @@ export function AuditRowsTable({
         </tbody>
       </table>
     </div>
-  );
-}
-
-export function AuditEventDrawer({
-  row,
-  onClose,
-}: {
-  row: UnifiedAuditRow | null;
-  onClose: () => void;
-}) {
-  if (!row) return null;
-
-  const statusTone =
-    row.status === "Allowed"
-      ? "success"
-      : row.status === "Denied"
-        ? "error"
-        : "warning";
-
-  return (
-    <NativeDialog
-      open={Boolean(row)}
-      variant="drawer"
-      ariaLabelledBy="audit-drawer-title"
-      onClose={onClose}
-    >
-      <div className="space-y-6 overflow-y-auto">
-          <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-wide text-[#2B2644] uppercase">
-                Audit Event Details
-              </p>
-              <h2
-                id="audit-drawer-title"
-                className="mt-1 text-[18px] font-semibold text-[#111111]"
-              >
-                {row.actionLabel}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close audit event details"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F5F5] hover:text-[#111111]"
-            >
-              <X size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-
-          <dl className="space-y-4 text-[13px]">
-            <div>
-              <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                Status
-              </dt>
-              <dd className="mt-1">
-                <StatusBadge
-                  label={row.status === "Allowed" ? "Success" : row.status}
-                  tone={statusTone}
-                />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                Timestamp
-              </dt>
-              <dd className="tabular-nums mt-0.5 text-[#111111]">
-                {formatDateTime(row.timestamp)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                User
-              </dt>
-              <dd className="mt-0.5 break-all text-[#111111]">{row.user}</dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium text-[#98A2B3] uppercase">
-                Resource
-              </dt>
-              <dd className="mt-0.5 break-words font-medium text-[#111111]">
-                {row.item}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="border-t border-[#E5E7EB] pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="tv-btn-secondary w-full"
-          >
-            Close
-          </button>
-        </div>
-    </NativeDialog>
   );
 }

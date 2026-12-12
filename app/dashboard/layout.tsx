@@ -55,6 +55,7 @@ export default async function DashboardLayout({
       userName={user.name}
       userEmail={user.email}
       userRole={user.role}
+      initialAvatarUrl={user.avatarUrl ?? null}
       signOutAction={signOutAction}
     >
       {children}

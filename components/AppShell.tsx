@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 import { AlertCircle, X } from "lucide-react";
+import { seedUserAvatar } from "@/lib/profile/avatar-storage";
 import {
   buildNavItems,
   getDashboardBreadcrumb,
@@ -20,6 +21,7 @@ interface AppShellProps {
   userName: string | null;
   userEmail: string;
   userRole: "user" | "admin";
+  initialAvatarUrl?: string | null;
   signOutAction: SignOutHandler;
   children: ReactNode;
 }
@@ -29,6 +31,7 @@ export function AppShell({
   userName,
   userEmail,
   userRole,
+  initialAvatarUrl = null,
   signOutAction,
   children,
 }: AppShellProps) {
@@ -51,6 +54,10 @@ export function AppShell({
   const breadcrumb = getDashboardBreadcrumb(pathname);
 
   useEffect(() => {
+    seedUserAvatar(userId, initialAvatarUrl);
+  }, [initialAvatarUrl, userId]);
+
+  useEffect(() => {
     if (!mobileDrawerOpen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") setMobileDrawerOpen(false);
@@ -63,6 +70,7 @@ export function AppShell({
     <div className="min-h-screen bg-[#F5F5F5] text-[#111111] md:flex">
       <DesktopSidebar
         userId={userId}
+        initialAvatarUrl={initialAvatarUrl}
         displayName={displayName}
         userEmail={userEmail}
         userRole={userRole}
@@ -78,6 +86,7 @@ export function AppShell({
         open={mobileDrawerOpen}
         reduced={reduced}
         userId={userId}
+        initialAvatarUrl={initialAvatarUrl}
         displayName={displayName}
         userEmail={userEmail}
         userRole={userRole}
@@ -90,6 +99,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <TopHeaderBar
           userId={userId}
+          initialAvatarUrl={initialAvatarUrl}
           displayName={displayName}
           userEmail={userEmail}
           userRole={userRole}

@@ -16,6 +16,7 @@ export const profiles = pgTable("profiles", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name"),
+  avatarDataUrl: text("avatar_data_url"),
   role: text("role").notNull().default("user"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

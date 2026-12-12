@@ -30,6 +30,7 @@ import {
   changePasswordSchema,
   updateProfileNameSchema,
 } from "@/lib/validation/schemas";
+import { validateAndNormalizeAvatarDataUrl } from "./avatar-validation";
 
 const MAX_FAILED_PASSWORD_ATTEMPTS = 5;
 
@@ -481,4 +482,49 @@ export async function revokeAllOtherSessions(
   });
 
   return { revoked: true, count: otherCount };
+}
+
+export async function getUserAvatar(userId: string): Promise<string | null> {
+  const rows = await db
+    .select({ avatarDataUrl: profiles.avatarDataUrl })
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .limit(1);
+  return rows[0]?.avatarDataUrl ?? null;
+}
+
+export async function updateUserAvatar(
+  userId: string,
+  rawAvatarDataUrl: unknown
+): Promise<{ avatarUrl: string }> {
+  const normalized = validateAndNormalizeAvatarDataUrl(rawAvatarDataUrl);
+
+  const updated = await db
+    .update(profiles)
+    .set({
+      avatarDataUrl: normalized,
+      updatedAt: new Date(),
+    })
+    .where(eq(profiles.id, userId))
+    .returning({ avatarDataUrl: profiles.avatarDataUrl });
+
+  if (updated.length === 0) {
+    throw new NotFoundError("Profile not found");
+  }
+
+  return { avatarUrl: updated[0].avatarDataUrl ?? normalized };
+}
+
+export async function removeUserAvatarDb(
+  userId: string
+): Promise<{ avatarUrl: null }> {
+  await db
+    .update(profiles)
+    .set({
+      avatarDataUrl: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(profiles.id, userId));
+
+  return { avatarUrl: null };
 }

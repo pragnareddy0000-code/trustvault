@@ -6,8 +6,6 @@ import {
   MoreHorizontal,
   Search,
   ShieldAlert,
-  ShieldCheck,
-  Table2,
   Wrench,
 } from "lucide-react";
 import { NativeDialog } from "@/components/ui/NativeDialog";
@@ -16,7 +14,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -36,12 +33,8 @@ export function AuditToolbar({
   selectedDocId,
   range,
   canExport,
-  showCharts,
-  showChartTable,
   onSelectDoc,
   onSelectRange,
-  onToggleCharts,
-  onToggleChartTable,
   onFocusSearch,
   onExportCsv,
 }: {
@@ -50,12 +43,8 @@ export function AuditToolbar({
   selectedDocId: string;
   range: AuditSummaryRange;
   canExport: boolean;
-  showCharts: boolean;
-  showChartTable: boolean;
   onSelectDoc: (docId: string) => void;
   onSelectRange: (nextRange: AuditSummaryRange) => void;
-  onToggleCharts: () => void;
-  onToggleChartTable: () => void;
   onFocusSearch: () => void;
   onExportCsv: () => void;
 }) {
@@ -125,20 +114,6 @@ export function AuditToolbar({
                 )}
               </DropdownMenuItem>
             ))}
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuItem onClick={onToggleCharts}>
-              <Table2 size={14} strokeWidth={1.75} />
-              <span>{showCharts ? "Hide analytics charts" : "Show analytics charts"}</span>
-            </DropdownMenuItem>
-
-            {showCharts && (
-              <DropdownMenuItem onClick={onToggleChartTable}>
-                <Table2 size={14} strokeWidth={1.75} />
-                <span>{showChartTable ? "View chart as graph" : "View chart as table"}</span>
-              </DropdownMenuItem>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -149,16 +124,12 @@ export function AuditToolbar({
 export function AuditIntegrityHeader({
   isAdmin,
   verifyResult,
-  verifying,
   repairing,
-  onVerify,
   onOpenRepair,
 }: {
   isAdmin: boolean;
   verifyResult: VerifyResult | null;
-  verifying: boolean;
   repairing: boolean;
-  onVerify: () => void;
   onOpenRepair: () => void;
 }) {
   return (
@@ -166,67 +137,31 @@ export function AuditIntegrityHeader({
       title="Audit Logs"
       subtitle="Monitor document access, account events and activity across your vault."
       action={
-        isAdmin ? (
+        isAdmin && verifyResult && !verifyResult.ok ? (
           <div className="flex flex-wrap items-center gap-2.5">
-            {verifyResult && (
-              <div
-                role={verifyResult.ok ? "status" : "alert"}
-                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12px] font-medium ${
-                  verifyResult.ok
-                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                    : "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
-                }`}
-              >
-                {verifyResult.ok ? (
-                  <>
-                    <ShieldCheck
-                      size={15}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <span className="tabular-nums">
-                      Chain intact: {verifyResult.totalEntries} entries
-                      {verifyResult.checkpointSeq
-                        ? ` (checkpoint #${verifyResult.checkpointSeq})`
-                        : ""}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldAlert
-                      size={15}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <span className="tabular-nums">
-                      Entry #{verifyResult.brokenSeq ?? 0} mismatch detected
-                    </span>
-                  </>
-                )}
-              </div>
-            )}
+            <div
+              role="alert"
+              className="inline-flex items-center gap-2 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-1.5 text-[12px] font-medium text-[#DC2626]"
+            >
+              <ShieldAlert
+                size={15}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="tabular-nums">
+                Entry #{verifyResult.brokenSeq ?? 0} mismatch detected
+              </span>
+            </div>
 
             <button
               type="button"
-              onClick={onVerify}
-              disabled={verifying || repairing}
-              className="tv-btn-primary"
+              onClick={onOpenRepair}
+              disabled={repairing}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3.5 text-[13px] font-semibold text-[#B45309] transition hover:bg-[#FEF3C7]"
             >
-              <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{verifying ? "Checking..." : "Verify chain"}</span>
+              <Wrench size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Clear &amp; repair chain</span>
             </button>
-
-            {verifyResult && !verifyResult.ok && (
-              <button
-                type="button"
-                onClick={onOpenRepair}
-                disabled={repairing}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3.5 text-[13px] font-semibold text-[#B45309] transition hover:bg-[#FEF3C7]"
-              >
-                <Wrench size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>Clear &amp; repair chain</span>
-              </button>
-            )}
           </div>
         ) : undefined
       }

@@ -7,6 +7,7 @@ import { getInitials } from "@/lib/utils/format";
 
 interface UserAvatarProps {
   userId?: string | null;
+  initialSrc?: string | null;
   name?: string | null;
   email?: string;
   size?: "sm" | "md" | "lg" | "xl";
@@ -22,12 +23,13 @@ const SIZE_CLASSES: Record<NonNullable<UserAvatarProps["size"]>, string> = {
 
 export function UserAvatar({
   userId,
+  initialSrc,
   name,
   email,
   size = "md",
   className,
 }: UserAvatarProps) {
-  const avatarSrc = useUserAvatar(userId);
+  const avatarSrc = useUserAvatar(userId, initialSrc);
   const initials = name?.trim() || email?.trim() ? getInitials(name, email) : null;
 
   return (

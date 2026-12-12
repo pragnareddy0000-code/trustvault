@@ -3,7 +3,15 @@ import { normalizePgConnectionString } from "../db/client";
 import { loadEnvFiles } from "./load-env";
 
 const EXPECTED_TABLES: Record<string, string[]> = {
-  profiles: ["id", "email", "name", "role", "created_at", "updated_at"],
+  profiles: [
+    "id",
+    "email",
+    "name",
+    "avatar_data_url",
+    "role",
+    "created_at",
+    "updated_at",
+  ],
   folders: [
     "id",
     "owner_id",

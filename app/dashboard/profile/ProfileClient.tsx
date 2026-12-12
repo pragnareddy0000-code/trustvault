@@ -31,6 +31,7 @@ type ProfileTab = "account" | "password" | "sessions";
 
 interface ProfileClientProps {
   userId: string;
+  initialAvatarUrl?: string | null;
   initialName: string;
   email: string;
   role: "user" | "admin";
@@ -94,6 +95,7 @@ const TABS: Array<{ id: ProfileTab; label: string; icon: typeof UserRound }> = [
 
 export function ProfileClient({
   userId,
+  initialAvatarUrl = null,
   initialName,
   email,
   role,
@@ -343,6 +345,7 @@ export function ProfileClient({
             >
               <ProfileAccountSection
                 userId={userId}
+                initialAvatarUrl={initialAvatarUrl}
                 savedName={savedName}
                 email={email}
                 role={role}

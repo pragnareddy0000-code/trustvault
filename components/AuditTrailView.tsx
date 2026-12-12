@@ -24,16 +24,8 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  EventsByTypeDonut,
-  KpiSparkCard,
-  WideAlertsAreaChart,
-} from "@/components/AuditCharts";
 import { AuditTable, type UnifiedAuditRow } from "@/components/AuditTable";
-import type {
-  AuditSummaryRange,
-  AuditSummaryResult,
-} from "@/lib/audit/summary";
+import type { AuditSummaryRange } from "@/lib/audit/summary";
 import { formatDateTime } from "@/lib/utils/format";
 import {
   AuditIntegrityHeader,
@@ -67,67 +59,6 @@ function buildAuditEndpoint(isAdmin: boolean, selectedDocId: string): string {
   return selectedDocId
     ? `/api/documents/${encodeURIComponent(selectedDocId)}/audit`
     : "/api/audit/mine";
-}
-
-function AuditOverviewCharts({
-  summary,
-  summaryLoading,
-  range,
-  showChartTable,
-}: {
-  summary: AuditSummaryResult | null;
-  summaryLoading: boolean;
-  range: AuditSummaryRange;
-  showChartTable: boolean;
-}) {
-  const series = summary?.dailySeries ?? [];
-  const allowedTotal = summary?.totals.allowed ?? 0;
-  const protectedDocs = summary?.totals.protectedDocuments ?? 0;
-  const activeShares = summary?.totals.activeShares ?? 0;
-
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        <KpiSparkCard
-          label="Authorized"
-          value={allowedTotal}
-          sublabel={`Allowed actions in last ${range}`}
-          series={series}
-          valueKey="allowed"
-          calloutCaption="allowed"
-          loading={summaryLoading}
-        />
-
-        <KpiSparkCard
-          label="Protected"
-          value={protectedDocs}
-          sublabel={`${activeShares} active shares enforced`}
-          series={series}
-          valueKey="allowed"
-          calloutCaption="events"
-          loading={summaryLoading}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <WideAlertsAreaChart
-            title="Alerts"
-            series={series}
-            valueKey="denied"
-            loading={summaryLoading}
-            showTable={showChartTable}
-          />
-        </div>
-        <div>
-          <EventsByTypeDonut
-            byType={summary?.byType ?? EMPTY_BY_TYPE}
-            loading={summaryLoading}
-          />
-        </div>
-      </div>
-    </div>
-  );
 }
 
 const TIMELINE_ICONS: Record<string, LucideIcon> = {
@@ -340,8 +271,6 @@ export function AuditTrailView({
   );
   const [range, setRange] = useState<AuditSummaryRange>(initialRange);
   const [searchQuery, setSearchQuery] = useState("");
-  const [showCharts, setShowCharts] = useState(false);
-  const [showChartTable, setShowChartTable] = useState(false);
   const [visibleRows, setVisibleRows] = useState<UnifiedAuditRow[]>([]);
   const [allRows, setAllRows] = useState<UnifiedAuditRow[]>([]);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -387,9 +316,7 @@ export function AuditTrailView({
       <AuditIntegrityHeader
         isAdmin={isAdmin}
         verifyResult={data.verifyResult}
-        verifying={data.verifying}
         repairing={data.repairing}
-        onVerify={() => void data.handleVerify()}
         onOpenRepair={() => {
           data.setRepairError(null);
           data.setRepairConfirmOpen(true);
@@ -478,8 +405,6 @@ export function AuditTrailView({
             selectedDocId={selectedDocId}
             range={range}
             canExport={visibleRows.length > 0}
-            showCharts={showCharts}
-            showChartTable={showChartTable}
             onSelectDoc={(next) => {
               setSelectedDocId(next);
               syncUrlParams(range, next);
@@ -488,20 +413,9 @@ export function AuditTrailView({
               setRange(nextRange);
               syncUrlParams(nextRange, selectedDocId);
             }}
-            onToggleCharts={() => setShowCharts((prev) => !prev)}
-            onToggleChartTable={() => setShowChartTable((prev) => !prev)}
             onFocusSearch={() => searchInputRef.current?.focus()}
             onExportCsv={() => exportAuditRowsCsv(visibleRows, range)}
           />
-
-          {showCharts && (
-            <AuditOverviewCharts
-              summary={data.summary}
-              summaryLoading={data.summaryLoading}
-              range={range}
-              showChartTable={showChartTable}
-            />
-          )}
         </div>
       )}
 

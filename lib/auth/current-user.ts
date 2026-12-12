@@ -18,6 +18,7 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   name: string | null;
+  avatarUrl?: string | null;
   role: UserRole;
   sessionId: string | null;
   emailVerified?: boolean;
@@ -36,6 +37,33 @@ interface SessionShape {
   };
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolves a Neon Auth session token to its canonical `neon_auth.session.id`
+ * UUID so `session_seen` deduplicates login audit entries consistently across
+ * server actions, API auth routes, and `requireUser()`.
+ */
+export async function resolveSessionIdByToken(
+  tokenOrId: string | null | undefined
+): Promise<string | null> {
+  if (!tokenOrId) return null;
+  if (UUID_RE.test(tokenOrId)) return tokenOrId;
+  try {
+    const res = await getPool().query<{ id: string }>(
+      `SELECT id::text AS id
+         FROM neon_auth.session
+        WHERE token = $1
+        LIMIT 1`,
+      [tokenOrId]
+    );
+    return res.rows[0]?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Upserts a profile row for a verified Neon Auth user without overwriting role,
  * and records a `login` audit entry the first time a session id is observed.
@@ -49,6 +77,9 @@ export async function syncProfileAndAuditLogin(input: {
   recordLoginAudit?: boolean;
 }): Promise<UserRole> {
   const normalizedEmail = input.email.trim().toLowerCase();
+  const canonicalSessionId = input.sessionId
+    ? (await resolveSessionIdByToken(input.sessionId)) ?? input.sessionId
+    : null;
 
   return withTransaction(async (tx) => {
     const existing = await tx
@@ -105,11 +136,11 @@ export async function syncProfileAndAuditLogin(input: {
       throw err;
     }
 
-    if (input.sessionId && input.recordLoginAudit !== false) {
+    if (canonicalSessionId && input.recordLoginAudit !== false) {
       const inserted = await tx
         .insert(sessionSeen)
         .values({
-          sessionId: input.sessionId,
+          sessionId: canonicalSessionId,
           userId: input.id,
         })
         .onConflictDoNothing()
@@ -121,7 +152,7 @@ export async function syncProfileAndAuditLogin(input: {
           actorEmail: normalizedEmail,
           action: "login",
           metadata: {
-            sessionId: input.sessionId,
+            sessionId: canonicalSessionId,
             source: input.source ?? "session",
           },
         });
@@ -140,6 +171,7 @@ interface FastSessionQueryRow {
   email_verified: boolean;
   profile_role: string | null;
   profile_name: string | null;
+  profile_avatar_url: string | null;
   is_session_seen: boolean;
 }
 
@@ -194,6 +226,7 @@ async function resolveFastCookieDbSession(
          u."emailVerified" AS email_verified,
          p.role AS profile_role,
          p.name AS profile_name,
+         p.avatar_data_url AS profile_avatar_url,
          (ss.session_id IS NOT NULL) AS is_session_seen
        FROM neon_auth.session s
        JOIN neon_auth."user" u ON u.id = s."userId"
@@ -248,6 +281,7 @@ async function resolveFastCookieDbSession(
     id: row.user_id,
     email: row.email,
     name: row.profile_name ?? row.auth_name ?? null,
+    avatarUrl: row.profile_avatar_url ?? null,
     role,
     sessionId: row.session_id,
     emailVerified: Boolean(row.email_verified),
@@ -288,6 +322,7 @@ async function resolveRequireUser(
         .select({
           role: profiles.role,
           name: profiles.name,
+          avatarUrl: profiles.avatarDataUrl,
           seenSessionId: sessionSeen.sessionId,
         })
         .from(profiles)
@@ -304,6 +339,7 @@ async function resolveRequireUser(
         .select({
           role: profiles.role,
           name: profiles.name,
+          avatarUrl: profiles.avatarDataUrl,
         })
         .from(profiles)
         .where(eq(profiles.id, userId))
@@ -341,6 +377,7 @@ async function resolveRequireUser(
     id: userId,
     email,
     name: existing[0]?.name ?? name,
+    avatarUrl: existing[0]?.avatarUrl ?? null,
     role,
     sessionId,
     emailVerified: Boolean(data.user.emailVerified),

@@ -1,11 +1,16 @@
 "use server";
 
+import { checkResetPasswordAgainstPrevious } from "@/lib/auth/password-reuse";
 import { auth } from "@/lib/auth/server";
 
 export interface ResetPasswordState {
   error: string | null;
   success: boolean;
+  sameAsPrevious?: boolean;
 }
+
+const SAME_PASSWORD_ERROR =
+  "Password is the same as your previous password. Please type another new password.";
 
 export async function resetPasswordAction(
   _prevState: ResetPasswordState,
@@ -24,6 +29,13 @@ export async function resetPasswordAction(
     };
   }
 
+  if (newPassword.length > 128) {
+    return {
+      error: "Password must be at most 128 characters.",
+      success: false,
+    };
+  }
+
   if (newPassword !== confirmPassword) {
     return {
       error: "Passwords do not match.",
@@ -32,6 +44,18 @@ export async function resetPasswordAction(
   }
 
   if (token) {
+    const reuseCheck = await checkResetPasswordAgainstPrevious({
+      token,
+      newPassword,
+    });
+    if (reuseCheck.status === "same_as_previous") {
+      return {
+        error: SAME_PASSWORD_ERROR,
+        success: false,
+        sameAsPrevious: true,
+      };
+    }
+
     const result = await auth.resetPassword({
       newPassword,
       token,
@@ -54,6 +78,29 @@ export async function resetPasswordAction(
       error:
         "Please enter your email address and the verification code from your email.",
       success: false,
+    };
+  }
+
+  const reuseCheck = await checkResetPasswordAgainstPrevious({
+    email,
+    otp,
+    newPassword,
+  });
+
+  if (reuseCheck.status === "invalid_otp") {
+    return {
+      error:
+        reuseCheck.message ||
+        "Invalid or expired reset code. Please request a new one.",
+      success: false,
+    };
+  }
+
+  if (reuseCheck.status === "same_as_previous") {
+    return {
+      error: SAME_PASSWORD_ERROR,
+      success: false,
+      sameAsPrevious: true,
     };
   }
 

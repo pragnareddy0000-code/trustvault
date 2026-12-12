@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import type { AuditDashboardTab } from "@/lib/audit/summary";
 import { SessionHistoryPanel } from "./AuditSessionHistory";
 import {
-  AuditEventDrawer,
   AuditRowsTable,
   AuditTableErrorBanner,
   AuditTableHeader,
@@ -191,7 +190,6 @@ export function AuditTable({
   const [internalSearch, setInternalSearch] = useState("");
   const [eventFilter, setEventFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedRow, setSelectedRow] = useState<UnifiedAuditRow | null>(null);
 
   const query = searchQuery ?? internalSearch;
   const setQuery = useCallback(
@@ -413,7 +411,6 @@ export function AuditTable({
             <AuditRowsTable
               rows={pagedRows}
               brokenSeq={brokenSeq}
-              onSelectRow={setSelectedRow}
             />
           )}
 
@@ -470,11 +467,6 @@ export function AuditTable({
           )}
         </section>
       )}
-
-      <AuditEventDrawer
-        row={selectedRow}
-        onClose={() => setSelectedRow(null)}
-      />
     </div>
   );
 }

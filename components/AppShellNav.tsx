@@ -34,6 +34,7 @@ export type SignOutHandler = () => Promise<{ error?: string } | void>;
 
 function AccountDropdown({
   userId,
+  initialAvatarUrl,
   displayName,
   userEmail,
   userRole,
@@ -43,6 +44,7 @@ function AccountDropdown({
   onSignOutError,
 }: {
   userId: string;
+  initialAvatarUrl?: string | null;
   displayName: string;
   userEmail: string;
   userRole: "user" | "admin";
@@ -92,6 +94,7 @@ function AccountDropdown({
             <div className="flex min-w-0 items-center gap-2.5">
               <UserAvatar
                 userId={userId}
+                initialSrc={initialAvatarUrl}
                 name={displayName}
                 email={userEmail}
                 size="md"
@@ -124,6 +127,7 @@ function AccountDropdown({
           >
             <UserAvatar
               userId={userId}
+              initialSrc={initialAvatarUrl}
               name={displayName}
               email={userEmail}
               size="sm"
@@ -151,6 +155,7 @@ function AccountDropdown({
           <div className="flex items-center gap-2.5">
             <UserAvatar
               userId={userId}
+              initialSrc={initialAvatarUrl}
               name={displayName}
               email={userEmail}
               size="sm"
@@ -212,6 +217,7 @@ function AccountDropdown({
 
 export function DesktopSidebar({
   userId,
+  initialAvatarUrl,
   displayName,
   userEmail,
   userRole,
@@ -223,6 +229,7 @@ export function DesktopSidebar({
   onSignOutError,
 }: {
   userId: string;
+  initialAvatarUrl?: string | null;
   displayName: string;
   userEmail: string;
   userRole: "user" | "admin";
@@ -331,6 +338,7 @@ export function DesktopSidebar({
       <div className="border-t border-[#E5E7EB] p-3">
         <AccountDropdown
           userId={userId}
+          initialAvatarUrl={initialAvatarUrl}
           displayName={displayName}
           userEmail={userEmail}
           userRole={userRole}
@@ -348,6 +356,7 @@ export function MobileDrawer({
   open,
   reduced,
   userId,
+  initialAvatarUrl,
   displayName,
   userEmail,
   userRole,
@@ -359,6 +368,7 @@ export function MobileDrawer({
   open: boolean;
   reduced: boolean | null;
   userId: string;
+  initialAvatarUrl?: string | null;
   displayName: string;
   userEmail: string;
   userRole: "user" | "admin";
@@ -435,6 +445,7 @@ export function MobileDrawer({
             <div className="border-t border-[#E5E7EB] pt-3">
               <AccountDropdown
                 userId={userId}
+                initialAvatarUrl={initialAvatarUrl}
                 displayName={displayName}
                 userEmail={userEmail}
                 userRole={userRole}
@@ -453,6 +464,7 @@ export function MobileDrawer({
 
 export function TopHeaderBar({
   userId,
+  initialAvatarUrl,
   displayName,
   userEmail,
   userRole,
@@ -464,6 +476,7 @@ export function TopHeaderBar({
   onSignOutError,
 }: {
   userId: string;
+  initialAvatarUrl?: string | null;
   displayName: string;
   userEmail: string;
   userRole: "user" | "admin";
@@ -556,6 +569,7 @@ export function TopHeaderBar({
 
         <AccountDropdown
           userId={userId}
+          initialAvatarUrl={initialAvatarUrl}
           displayName={displayName}
           userEmail={userEmail}
           userRole={userRole}

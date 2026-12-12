@@ -2,12 +2,28 @@
 
 import { redirect } from "next/navigation";
 import { recordAuditEvent } from "@/lib/audit/record";
-import { syncProfileAndAuditLogin } from "@/lib/auth/current-user";
+import {
+  resolveSessionIdByToken,
+  syncProfileAndAuditLogin,
+} from "@/lib/auth/current-user";
 import { sendVerificationChallenge } from "@/lib/auth/send-verification";
 import { auth } from "@/lib/auth/server";
 
 export interface AuthActionState {
   error: string | null;
+}
+
+interface SignInUserShape {
+  id?: string;
+  email?: string;
+  name?: string | null;
+  emailVerified?: boolean;
+}
+
+interface SignInResponseShape {
+  user?: SignInUserShape;
+  token?: string;
+  session?: { id?: string; token?: string };
 }
 
 export async function signInWithEmail(
@@ -56,22 +72,30 @@ export async function signInWithEmail(
     return { error: errMsg };
   }
 
-  const sessionRes = await auth.getSession();
-  const sessionData = (
-    sessionRes as {
-      data?: {
-        user?: {
-          id?: string;
-          email?: string;
-          name?: string | null;
-          emailVerified?: boolean;
-        };
-        session?: { id?: string; token?: string };
-      } | null;
-    }
-  )?.data;
+  const signInData = (result.data ?? null) as SignInResponseShape | null;
+  let user = signInData?.user;
+  let sessionId =
+    signInData?.session?.id ??
+    (signInData?.token
+      ? await resolveSessionIdByToken(signInData.token)
+      : null);
 
-  if (sessionData?.user && sessionData.user.emailVerified === false) {
+  if (!user?.id || !user.email || (!sessionId && user.emailVerified !== false)) {
+    const sessionRes = await auth.getSession();
+    const sessionData = (
+      sessionRes as { data?: SignInResponseShape | null }
+    )?.data;
+    if (sessionData?.user) {
+      user = sessionData.user;
+    }
+    sessionId =
+      sessionId ??
+      sessionData?.session?.id ??
+      sessionData?.session?.token ??
+      null;
+  }
+
+  if (user && user.emailVerified === false) {
     await auth.signOut().catch(() => {});
     const sent = await sendVerificationChallenge(email);
     if (sent.ok) {
@@ -86,13 +110,12 @@ export async function signInWithEmail(
     );
   }
 
-  if (sessionData?.user?.id && sessionData.user.email) {
+  if (user?.id && user.email) {
     await syncProfileAndAuditLogin({
-      id: sessionData.user.id,
-      email: sessionData.user.email,
-      name: sessionData.user.name ?? null,
-      sessionId:
-        sessionData.session?.id ?? sessionData.session?.token ?? null,
+      id: user.id,
+      email: user.email,
+      name: user.name ?? null,
+      sessionId,
       source: "server_action_signin",
     });
   }

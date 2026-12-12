@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import {
   Camera,
   Check,
@@ -25,6 +31,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   removeUserAvatar,
+  seedUserAvatar,
   useUserAvatar,
   validateAndSaveUserAvatar,
 } from "@/lib/profile/avatar-storage";
@@ -171,6 +178,7 @@ export function ProfileStatsGrid({ stats }: { stats: AccountStats }) {
 
 export function ProfileAccountSection({
   userId,
+  initialAvatarUrl = null,
   savedName,
   email,
   role,
@@ -186,6 +194,7 @@ export function ProfileAccountSection({
   onToast,
 }: {
   userId: string;
+  initialAvatarUrl?: string | null;
   savedName: string;
   email: string;
   role: "user" | "admin";
@@ -201,10 +210,14 @@ export function ProfileAccountSection({
   onToast: (type: "success" | "error", message: string) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const avatarSrc = useUserAvatar(userId);
+  const avatarSrc = useUserAvatar(userId, initialAvatarUrl);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    seedUserAvatar(userId, initialAvatarUrl);
+  }, [initialAvatarUrl, userId]);
 
   const hasNameChanges = nameInput.trim() !== savedName.trim();
 
@@ -228,10 +241,20 @@ export function ProfileAccountSection({
     }
   }
 
-  function handleRemovePhoto() {
+  async function handleRemovePhoto() {
     setPhotoError(null);
-    removeUserAvatar(userId);
-    onToast("success", "Profile photo removed.");
+    setSavingPhoto(true);
+    try {
+      await removeUserAvatar(userId);
+      onToast("success", "Profile photo removed.");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not remove profile photo.";
+      setPhotoError(msg);
+      onToast("error", msg);
+    } finally {
+      setSavingPhoto(false);
+    }
   }
 
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
@@ -251,6 +274,7 @@ export function ProfileAccountSection({
         <div className="flex items-center gap-4">
           <UserAvatar
             userId={userId}
+            initialSrc={initialAvatarUrl}
             name={savedName || nameInput}
             email={email}
             size="xl"
@@ -302,19 +326,20 @@ export function ProfileAccountSection({
             <p className="mt-1 text-[13px] text-[#667085]">
               Upload a JPG, PNG, or WebP image up to 5 MB.{" "}
               <span className="font-medium text-[#2B2644]">
-                Saved in this browser
+                Saved to your account
               </span>{" "}
-              for your account.
+              and visible in any browser where you sign in.
             </p>
           </div>
           <span className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-[#F9FAFB] px-2.5 py-0.5 text-[11px] font-medium text-[#667085]">
-            Saved in this browser
+            Synced across browsers
           </span>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <UserAvatar
             userId={userId}
+            initialSrc={initialAvatarUrl}
             name={savedName || nameInput}
             email={email}
             size="xl"
