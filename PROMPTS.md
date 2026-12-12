@@ -33,7 +33,7 @@
 ## Entry 5 — 2026-12-10 — Upload Stream Limits & Inline XSS Prevention
 
 - **Topic:** Server-side upload validation & inline rendering (`lib/upload/limits.ts`, `lib/upload/types.ts`, `lib/http/headers.ts`).
-- **Mitigation:** Never trust `Content-Length` or browser-supplied file extensions. `readStreamWithLimit()` counts bytes chunk-by-chunk and aborts above 4 MB (`413`). `validateMimeAndMagicBytes()` validates allow-listed MIME types against magic bytes (`%PDF-`, PNG, JPEG, ZIP/OOXML, non-binary text). Inline `/view` is strictly restricted to PDF, PNG, JPEG, and plain text with `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, and `Content-Security-Policy: default-src 'none'; script-src 'none'; ...`.
+- **Mitigation:** Never trust `Content-Length` or browser-supplied file extensions. `readStreamWithLimit()` counts bytes chunk-by-chunk and aborts above 4 MB (`413`). `validateMimeAndMagicBytes()` validates allow-listed MIME types against magic bytes (`%PDF-`, PNG, JPEG, ZIP/OOXML, non-binary text). Inline `/view` is strictly restricted to safe types with `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, and `Content-Security-Policy: default-src 'none'; script-src 'none'; ...`.
 
 ## Entry 6 — 2026-12-10 — Database-Clock Share Expiry Without Cron Jobs
 
@@ -42,7 +42,7 @@
   1. **Using `now()` inside a partial unique index:** Putting `WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())` in a Postgres partial unique index fails because `now()` is `STABLE`, not `IMMUTABLE`. **Fix:** Kept `shares_active_unique_idx` solely on `WHERE revoked_at IS NULL`, added a composite index on `(document_id, grantee_id, revoked_at, expires_at)`, and handled re-sharing to a user whose previous non-revoked grant is already expired by updating that existing `shares` row in-place inside `withTransaction` (`POST /api/documents/[id]/shares`).
   2. **Validating expiry against the app/client clock:** Comparing `expiresAt` against `Date.now()` in Node.js or trusting browser timers risks clock skew and client clock spoofing. **Fix:** Validated future/365-day bounds (`lib/validation/expiry.ts`) and active access (`lib/authz/authorize.ts`) strictly against Postgres `now()`, while using client timers solely to hide expired rows and show `"This share has expired"` on an already-open viewer page.
   3. **Realtime live queries cannot use `now()`:** `sealSharedWithMeQuery` selects `shares.expires_at` without filtering by `now()`, and `SharedWithMePage` hides expired rows client-side with capped timers plus focus/live-event refetches while the server enforces `404`.
-- **Commit / files:** See `db/migrations/0003_share_expiry.sql`, `lib/authz/authorize.ts`, `lib/validation/expiry.ts`, and `tests/share-expiry.test.ts` (commit link added upon pushing).
+- **Verification:** Covered by `tests/share-expiry.test.ts`.
 
 ## Entry 7 — 2026-12-10 — Profile Page Security, Neon Auth Session Methods & Cookie Cache
 
@@ -51,5 +51,43 @@
   1. Verified exact server methods returning `{ data, error }`: `auth.changePassword({ currentPassword, newPassword, revokeOtherSessions })`, `auth.updateUser({ name })`, `auth.listSessions()`, `auth.revokeSession({ token })`, `auth.revokeOtherSessions()`.
   2. **Important gotcha caught in SDK source (`@neon/auth/dist/server.js` line 1080):** `auth.getSession()` checks `data?.query?.disableCookieCache === "true"` strictly against the string `"true"`, and otherwise serves the signed `session_data` cookie cache (300s TTL), which would let a revoked session remain accepted for up to 5 minutes. Also `revokeSession` takes `{ token }` rather than `{ id }`. **Fix:** `requireUser()` passes `disableCookieCache: "true"` so revoked sessions fail immediately with `401`, and `GET /api/me/sessions` strips `token` and `ipAddress` from responses while `DELETE /api/me/sessions/[sessionId]` looks up `token` server-side from `listSessions()`.
   3. **Audit constraint update:** `db/migrations/0004_profile_security.sql` extends `audit_log_action_check` with `'password_changed'` and `'sessions_revoked'` and adds SQL-backed `password_change_attempts` for the 5-attempt/15-minute lockout (`429`).
-- **Commit / files:** See `db/migrations/0004_profile_security.sql`, `lib/profile/service.ts`, `app/api/me/**`, `app/dashboard/profile/**`, and `tests/profile-security.test.ts` (commit link added upon pushing).
+- **Verification:** Covered by `tests/profile-security.test.ts`.
 
+## Entry 8 — 2026-12-11 — Atomic `view_once` Shares, Append-Only Audit Repair & Signup Email Gate
+
+- **Topic:** `view_once` permission enforcement, non-destructive audit checkpoints, and verified sign-up gating (`0a31e3f`).
+- **Key decisions & fixes:**
+  1. **Preventing `view_once` prefetch burn (`app/api/documents/[id]/view/route.ts`, `lib/authz/policy.ts`):** Browser prefetching or link scanners hitting `GET /view` could silently consume a one-time share. **Fix:** `GET /api/documents/[id]/view` returns `405 Method Not Allowed` (`Allow: POST`) for `view_once`; only a same-origin `POST /view` (`assertSameOriginPost`) atomically sets `shares.revoked_at = now()` inside `withTransaction()`, and subsequent metadata calls return `403 VIEW_ONCE_CONSUMED` while subsequent `/view` requests return `404` (`tests/view-once.test.ts`).
+  2. **Append-only audit chain repair (`db/migrations/0008_audit_repair_checkpoints.sql`, `app/api/audit/repair/route.ts`, `lib/audit/verify.ts`):** Rather than disabling or loosening the `audit_log` immutability triggers (`0001_audit_append_only.sql`, `0009_audit_trigger_cleanup.sql`), `POST /api/audit/repair` (admin-only) inserts an append-only `audit_checkpoints` record (`SELECT, INSERT` only for `trustvault_app`) and an `audit_repaired` event so verification resumes cleanly from the acknowledged checkpoint (`tests/audit-repair.test.ts`).
+  3. **Email verification gate & domain genuineness (`db/migrations/0007_pending_signups.sql`, `lib/auth/pending-signup.ts`, `lib/auth/verify-email-address.ts`, `app/auth/sign-up/actions.ts`):** Account creation requires completing Neon Auth email OTP/link verification against AES-256-GCM encrypted `pending_signups` state before setting a password. `verifyGenuineEmail()` blocks disposable providers, placeholder/local domains, RFC 7505 null-MX domains, and non-existent domains via live DNS MX / DoH / A / AAAA checks (`tests/signup-email-gate.test.ts`, `tests/signup-single-email.test.ts`, `tests/email-verification.test.ts`).
+
+## Entry 9 — 2026-12-11 — Owner-Scoped Folders & Isolated Shadow-DOM Office Previews
+
+- **Topic:** Folder isolation and client-side Office document rendering (`b61602d`, `0a31e3f`).
+- **Key decisions & fixes:**
+  1. **Owner-scoped folders (`db/migrations/0010_folders.sql`, `db/migrations/0011_perf_indexes.sql`, `app/api/folders/**`):** Added hierarchical `folders` with partial unique indexes on `lower(name)` for active folders. Every folder read/rename/delete and document move filters by `folders.ownerId = user.id` and `isNull(folders.deletedAt)`, returning `404` on other users' folder UUIDs (`tests/folders.test.ts`).
+  2. **Shadow-DOM Office preview (`components/preview/PreviewViews.tsx`, `components/preview/officeDom.ts`, `app/api/documents/[id]/view/route.ts`):** `.pptx` and `.xlsx` files are streamed from `/view` as `application/octet-stream` and rendered locally inside an isolated Shadow DOM using `pptx-preview` and `@js-preview/excel`, with `validateMimeAndMagicBytes()` enforcing ZIP/PK signatures to block renamed HTML/JS payloads (`tests/office-preview-security.test.ts`, `tests/office-preview-layout.test.ts`).
+
+## Entry 10 — 2026-12-12 — MP4 Video Support, Compact File Badges & Serverless SSE Rotation
+
+- **Topic:** Adding `.mp4` upload/playback, fixing table/overview file icon badges, and eliminating Vercel 300s SSE function timeouts (`1ce5c34`, `097ae10`).
+- **Key decisions & fixes:**
+  1. **MP4 validation & inline `<video>` preview (`lib/upload/types.ts`, `components/preview/PreviewViews.tsx`, `lib/http/headers.ts`, `next.config.ts`):** Added `video/mp4` (and `application/mp4` alias) with `hasMp4FtypSignature()` verifying ISO BMFF `ftyp` headers (rejecting QuickTime `qt  `). Added `media-src 'self' blob:` to inline and document-page CSPs, and fetched video previews as a single `blob:` URL rendered in `<video controls playsInline controlsList="nodownload">` so seeking and Safari/mobile playback work without triggering duplicate `Range` audit `view` events (`tests/upload-limits.test.ts`).
+  2. **Consistent compact file badges (`lib/utils/format.ts`, `components/DocumentTable.tsx`, `components/OverviewCards.tsx`):** Replaced raw extension labels (`.markdown` overflowing as `MARKDOWN`) and category-slice labels (`"Image"` slicing to `IMA` instead of `PNG`) with a shared `getFileBadgeText()` helper returning 2–4 character codes (`MD`, `PNG`, `JPG`, `MP4`, `DOCX`).
+  3. **Graceful SSE rotation & hidden-tab pause (`app/api/realtime/events/route.ts`, `components/RealtimeProvider.tsx`):** Long-lived `/api/realtime/events` connections triggered `Task timed out after 300 seconds` on Vercel. Added server-side stream rotation (`STREAM_MAX_AGE_MS = 45_000`, `maxDuration = 60`, `event: rotate`) and client-side visibility handling that closes the `EventSource` when the tab is hidden and reconnects seamlessly on `rotate` or when the tab becomes visible (`tests/live-events.test.ts`).
+
+## Entry 11 — 2026-12-12 — Persistent DB Avatars, Password-Reuse Prevention & Login Deduplication
+
+- **Topic:** Cross-browser avatar persistence with magic-byte validation, scrypt password-reuse blocking, and canonical session login auditing (`e629898`).
+- **Key decisions & fixes:**
+  1. **Server-validated DB avatars (`db/migrations/0012_profile_avatar.sql`, `app/api/me/avatar/route.ts`, `lib/profile/avatar-validation.ts`):** Replaced browser-only `localStorage` avatar storage with `profiles.avatar_data_url`. `validateAndNormalizeAvatarDataUrl()` enforces `data:image/(jpeg|png|webp);base64,...`, a 512 KB decoded cap, and JPEG/PNG/WebP magic-byte verification to block SVG/XSS payloads (`tests/profile-avatar.test.ts`).
+  2. **Password-reuse check without OTP oracle (`app/auth/reset-password/actions.ts`, `lib/auth/password-reuse.ts`):** `resetPasswordAction()` verifies the OTP/token first and then checks Better Auth `salt:hex` `scrypt` password hashes so users cannot reuse their current password while invalid OTPs never leak whether a password matched (`tests/reset-password-reuse.test.ts`).
+  3. **Canonical `neon_auth.session.id` deduplication (`lib/auth/current-user.ts`):** `resolveSessionIdByToken()` resolves Better Auth session tokens to `neon_auth.session.id` UUIDs before inserting into `session_seen`, ensuring one `login` audit entry per session across server actions, `/api/auth/[...path]`, and `requireUser()` (`tests/login-dedup.test.ts`).
+
+## Entry 12 — 2026-12-12 — Vercel Deployment Auth Origins & Threat Model Sync
+
+- **Topic:** Neon Auth per-branch Trusted Domains, Vercel `NEXT_PUBLIC_NEON_REALTIME_URL` config, and `THREATS.md` update.
+- **Deployment findings verified:**
+  1. **Neon Auth `Invalid callbackURL` / `Invalid origin`:** `resolveAppOrigin()` (`lib/auth/origin.ts`) forwards the deployed `Origin` and `callbackURL` to `NEON_AUTH_BASE_URL`. Neon Managed Better Auth validates origins per Neon branch against **Neon Auth → Configuration → Domains** rather than Vercel's `APP_URL` environment variable; switching Neon branches requires re-registering the Vercel domain on the new branch.
+  2. **Vercel `NEXT_PUBLIC_NEON_REALTIME_URL`:** Must be stored in Vercel as **Config** (not **Secret**, which cannot be converted in-place and is disallowed for `NEXT_PUBLIC_*` prefixes) pointing to the active branch's `wss://` endpoint.
+- **Documentation sync:** Updated `THREATS.md` (T1–T12 and Residual Risks) to match all implemented controls and test suites (`tests/*.test.ts`).
