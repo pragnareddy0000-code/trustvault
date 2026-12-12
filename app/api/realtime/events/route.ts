@@ -8,10 +8,10 @@ import {
 } from "@/lib/realtime/live-bus";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
-// Rotate SSE connections cleanly before Vercel's 300s runtime limit.
-const STREAM_MAX_AGE_MS = 240_000;
+// Rotate SSE connections cleanly well before Vercel runtime limits (60s / 300s).
+const STREAM_MAX_AGE_MS = 45_000;
 const HEARTBEAT_INTERVAL_MS = 20_000;
 
 export async function GET(req: NextRequest) {

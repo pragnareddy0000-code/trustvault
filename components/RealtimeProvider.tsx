@@ -192,8 +192,26 @@ export function TrustVaultRealtimeProvider({
     let es: EventSource | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
+    const closeActiveSource = () => {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      const active = es;
+      es = null;
+      active?.close();
+    };
+
     const connect = () => {
       if (disposed) return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+
+      closeActiveSource();
 
       const source = new EventSource("/api/realtime/events", {
         withCredentials: true,
@@ -222,7 +240,12 @@ export function TrustVaultRealtimeProvider({
         es = null;
         source.close();
         if (reconnectTimer) clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(connect, 250);
+        if (
+          typeof document === "undefined" ||
+          document.visibilityState === "visible"
+        ) {
+          reconnectTimer = setTimeout(connect, 250);
+        }
       });
 
       source.onerror = () => {
@@ -232,14 +255,22 @@ export function TrustVaultRealtimeProvider({
       };
     };
 
+    const handleVisibilityChange = () => {
+      if (disposed) return;
+      if (document.visibilityState === "hidden") {
+        closeActiveSource();
+      } else if (!es) {
+        connect();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     connect();
 
     return () => {
       disposed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      const active = es;
-      es = null;
-      active?.close();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      closeActiveSource();
     };
   }, [dispatch, isDashboard]);
 

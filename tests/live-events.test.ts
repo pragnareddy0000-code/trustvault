@@ -130,7 +130,7 @@ describe("Live event bus & SSE endpoint", () => {
     await reader.cancel().catch(() => {});
   });
 
-  it("emits a rotate event and closes the SSE stream before Vercel's 300s timeout", async () => {
+  it("emits a rotate event and closes the SSE stream cleanly in 45s (before Vercel 60s/300s limits)", async () => {
     vi.useFakeTimers();
     try {
       authState.user = {
@@ -154,7 +154,7 @@ describe("Live event bus & SSE endpoint", () => {
       const first = await reader.read();
       expect(decoder.decode(first.value)).toContain(": connected");
 
-      await vi.advanceTimersByTimeAsync(240_000);
+      await vi.advanceTimersByTimeAsync(45_000);
 
       let collected = "";
       while (true) {
