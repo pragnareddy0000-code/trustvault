@@ -83,6 +83,7 @@ const TYPE_FILTER_OPTIONS: Array<{ value: "all" | FileCategory; label: string }>
     { value: "excel", label: "Excel & CSV" },
     { value: "powerpoint", label: "PowerPoint" },
     { value: "image", label: "Images" },
+    { value: "video", label: "Videos (MP4)" },
     { value: "text", label: "Text & JSON" },
     { value: "archive", label: "ZIP Archives" },
   ];

@@ -46,6 +46,7 @@ import {
   formatBytes,
   formatDateShort,
   formatRelativeTime,
+  getFileBadgeText,
   getFileTypeStyle,
 } from "@/lib/utils/format";
 
@@ -419,6 +420,10 @@ export function OverviewCards({
                       doc.mimeType,
                       doc.originalFilename
                     );
+                    const badgeText = getFileBadgeText(
+                      doc.mimeType,
+                      doc.originalFilename
+                    );
                     const shareCount = doc.activeShareCount;
                     return (
                       <tr
@@ -431,9 +436,9 @@ export function OverviewCards({
                             className="flex items-center gap-3 group"
                           >
                             <span
-                              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[10px] font-semibold ${typeStyle.badgeBg} ${typeStyle.badgeText} ${typeStyle.badgeBorder}`}
+                              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border px-0.5 font-semibold tracking-tight ${badgeText.length >= 4 ? "text-[9px]" : "text-[10px]"} ${typeStyle.badgeBg} ${typeStyle.badgeText} ${typeStyle.badgeBorder}`}
                             >
-                              {typeStyle.label.slice(0, 3).toUpperCase()}
+                              {badgeText}
                             </span>
                             <div className="min-w-0">
                               <div

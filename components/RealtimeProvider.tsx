@@ -188,30 +188,58 @@ export function TrustVaultRealtimeProvider({
       return undefined;
     }
 
-    const es = new EventSource("/api/realtime/events", {
-      withCredentials: true,
-    });
+    let disposed = false;
+    let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    es.onopen = () => {
-      setStatus("live");
+    const connect = () => {
+      if (disposed) return;
+
+      const source = new EventSource("/api/realtime/events", {
+        withCredentials: true,
+      });
+      es = source;
+
+      source.onopen = () => {
+        if (!disposed && es === source) {
+          setStatus("live");
+        }
+      };
+
+      source.addEventListener("sync", (msg: MessageEvent<string>) => {
+        if (disposed || es !== source) return;
+        setStatus("live");
+        try {
+          const parsed = JSON.parse(msg.data) as LiveEventPayload;
+          dispatch(parsed);
+        } catch {
+          // Ignore malformed event
+        }
+      });
+
+      source.addEventListener("rotate", () => {
+        if (disposed || es !== source) return;
+        es = null;
+        source.close();
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connect, 250);
+      });
+
+      source.onerror = () => {
+        if (!disposed && es === source) {
+          setStatus("reconnecting");
+        }
+      };
     };
 
-    es.addEventListener("sync", (msg: MessageEvent<string>) => {
-      setStatus("live");
-      try {
-        const parsed = JSON.parse(msg.data) as LiveEventPayload;
-        dispatch(parsed);
-      } catch {
-        // Ignore malformed event
-      }
-    });
-
-    es.onerror = () => {
-      setStatus("reconnecting");
-    };
+    connect();
 
     return () => {
-      es.close();
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      const active = es;
+      es = null;
+      active?.close();
     };
   }, [dispatch, isDashboard]);
 

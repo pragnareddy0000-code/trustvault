@@ -28,7 +28,7 @@ export function buildFileStreamHeaders(params: {
   if (params.disposition === "inline") {
     headers.set(
       "Content-Security-Policy",
-      "default-src 'none'; img-src 'self' blob:; style-src 'none'; script-src 'none'; object-src 'self'; frame-ancestors 'self';"
+      "default-src 'none'; img-src 'self' blob:; media-src 'self' blob:; style-src 'none'; script-src 'none'; object-src 'self'; frame-ancestors 'self';"
     );
   }
   return headers;

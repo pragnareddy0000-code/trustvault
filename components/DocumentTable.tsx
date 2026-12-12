@@ -27,7 +27,7 @@ import { formatFileTypeLabel } from "@/lib/upload/file-type-label";
 import {
   formatBytes,
   formatDateShort,
-  getFileExtension,
+  getFileBadgeText,
   getFileTypeStyle,
 } from "@/lib/utils/format";
 
@@ -149,7 +149,7 @@ export function DocumentGrid({
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {documents.map((doc) => {
         const typeStyle = getFileTypeStyle(doc.mimeType, doc.originalFilename);
-        const ext = getFileExtension(doc.originalFilename);
+        const badgeText = getFileBadgeText(doc.mimeType, doc.originalFilename);
         const permInfo =
           mode === "shared" ? getPermissionBadgeInfo(doc.permission) : null;
 
@@ -162,10 +162,10 @@ export function DocumentGrid({
               <div className="flex items-start justify-between gap-2">
                 <Link
                   href={`/dashboard/documents/${doc.id}`}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border text-[11px] font-semibold ${typeStyle.badgeBg} ${typeStyle.badgeText} ${typeStyle.badgeBorder}`}
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border px-0.5 font-semibold tracking-tight ${badgeText.length >= 4 ? "text-[10px]" : "text-[11px]"} ${typeStyle.badgeBg} ${typeStyle.badgeText} ${typeStyle.badgeBorder}`}
                   aria-label={`Open ${doc.title}`}
                 >
-                  {ext || typeStyle.label.slice(0, 3).toUpperCase()}
+                  {badgeText}
                 </Link>
 
                 <DocumentActionMenu
@@ -306,7 +306,10 @@ export function DocumentTable({
                 doc.mimeType,
                 doc.originalFilename
               );
-              const ext = getFileExtension(doc.originalFilename);
+              const badgeText = getFileBadgeText(
+                doc.mimeType,
+                doc.originalFilename
+              );
               const permInfo =
                 mode === "shared"
                   ? getPermissionBadgeInfo(doc.permission)
@@ -323,9 +326,9 @@ export function DocumentTable({
                       className="group flex items-center gap-3"
                     >
                       <span
-                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[10px] font-semibold ${typeStyle.badgeBg} ${typeStyle.badgeText} ${typeStyle.badgeBorder}`}
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border px-0.5 font-semibold tracking-tight ${badgeText.length >= 4 ? "text-[9px]" : "text-[10px]"} ${typeStyle.badgeBg} ${typeStyle.badgeText} ${typeStyle.badgeBorder}`}
                       >
-                        {ext || typeStyle.label.slice(0, 3).toUpperCase()}
+                        {badgeText}
                       </span>
                       <div className="min-w-0">
                         <div

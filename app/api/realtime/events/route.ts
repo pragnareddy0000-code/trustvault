@@ -8,6 +8,11 @@ import {
 } from "@/lib/realtime/live-bus";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+// Rotate SSE connections cleanly before Vercel's 300s runtime limit.
+const STREAM_MAX_AGE_MS = 240_000;
+const HEARTBEAT_INTERVAL_MS = 20_000;
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,6 +25,22 @@ export async function GET(req: NextRequest) {
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         let closed = false;
+        let heartbeat: ReturnType<typeof setInterval> | null = null;
+        let maxAgeTimer: ReturnType<typeof setTimeout> | null = null;
+        let unsubscribe = () => {};
+
+        const closeStream = () => {
+          if (closed) return;
+          closed = true;
+          if (heartbeat) clearInterval(heartbeat);
+          if (maxAgeTimer) clearTimeout(maxAgeTimer);
+          unsubscribe();
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed
+          }
+        };
 
         const safeEnqueue = (chunk: string) => {
           if (closed) return;
@@ -34,32 +55,31 @@ export async function GET(req: NextRequest) {
           safeEnqueue(`event: sync\ndata: ${JSON.stringify(event)}\n\n`);
         };
 
-        const unsubscribe = subscribeLiveEvents({
+        cleanup = closeStream;
+
+        if (req.signal.aborted) {
+          closeStream();
+          return;
+        }
+
+        unsubscribe = subscribeLiveEvents({
           id: subscriberId,
           userId: user.id,
           role: user.role,
           send: sendEvent,
         });
 
-        safeEnqueue(": connected\n\n");
+        safeEnqueue("retry: 2000\n: connected\n\n");
 
-        const heartbeat = setInterval(() => {
+        heartbeat = setInterval(() => {
           safeEnqueue(": keepalive\n\n");
-        }, 20_000);
+        }, HEARTBEAT_INTERVAL_MS);
 
-        const closeStream = () => {
-          if (closed) return;
-          closed = true;
-          clearInterval(heartbeat);
-          unsubscribe();
-          try {
-            controller.close();
-          } catch {
-            // Stream already closed
-          }
-        };
+        maxAgeTimer = setTimeout(() => {
+          safeEnqueue("event: rotate\ndata: {}\n\n");
+          closeStream();
+        }, STREAM_MAX_AGE_MS);
 
-        cleanup = closeStream;
         req.signal.addEventListener("abort", closeStream, { once: true });
       },
       cancel() {

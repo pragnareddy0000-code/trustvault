@@ -19,7 +19,7 @@ interface UploadFormProps {
 }
 
 const ACCEPTED_TYPES =
-  ".pdf,.png,.jpg,.jpeg,.ppt,.pptx,.xls,.xlsx,.doc,.docx,.txt,.csv,.json,.md,.markdown,.zip";
+  ".pdf,.png,.jpg,.jpeg,.ppt,.pptx,.xls,.xlsx,.doc,.docx,.txt,.csv,.json,.md,.markdown,.zip,.mp4,video/mp4";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -85,8 +85,8 @@ export function UploadForm({ onUploaded }: UploadFormProps) {
         Upload private document
       </h2>
       <p className="mt-1 text-[13px] text-[#667085]">
-        Max 4 MB. Allowed: PDF, PNG, JPEG, PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT,
-        CSV, JSON, MD, ZIP. Private by default.
+        Max 4 MB. Allowed: PDF, PNG, JPEG, MP4, PPT/PPTX, XLS/XLSX, DOC/DOCX,
+        TXT, CSV, JSON, MD, ZIP. Private by default.
       </p>
 
       <div className="mt-4 space-y-4">

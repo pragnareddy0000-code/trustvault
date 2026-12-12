@@ -22,6 +22,7 @@ const NATIVE_INLINE_MIMES = new Set([
   "text/markdown",
   "text/csv",
   "application/json",
+  "video/mp4",
 ]);
 
 export interface PreviewPaneProps {

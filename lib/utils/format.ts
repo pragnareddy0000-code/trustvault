@@ -4,6 +4,7 @@ export type FileCategory =
   | "excel"
   | "powerpoint"
   | "image"
+  | "video"
   | "text"
   | "archive"
   | "other";
@@ -110,6 +111,9 @@ export function getFileCategory(
   if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp"].includes(ext)) {
     return "image";
   }
+  if (mime === "video/mp4" || mime.startsWith("video/") || ext === "mp4") {
+    return "video";
+  }
   if (mime === "application/zip" || ext === "zip") return "archive";
   if (
     mime.startsWith("text/") ||
@@ -126,6 +130,64 @@ export interface FileTypeStyle {
   badgeText: string;
   badgeBorder: string;
   label: string;
+}
+
+const MIME_TYPE_BADGES: Record<string, string> = {
+  "application/pdf": "PDF",
+  "image/png": "PNG",
+  "image/jpeg": "JPG",
+  "image/jpg": "JPG",
+  "image/webp": "WEBP",
+  "application/vnd.ms-powerpoint": "PPT",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+    "PPTX",
+  "application/vnd.ms-excel": "XLS",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
+  "application/msword": "DOC",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    "DOCX",
+  "text/plain": "TXT",
+  "text/csv": "CSV",
+  "application/csv": "CSV",
+  "application/json": "JSON",
+  "text/json": "JSON",
+  "text/markdown": "MD",
+  "text/x-markdown": "MD",
+  "application/zip": "ZIP",
+  "application/x-zip-compressed": "ZIP",
+  "application/x-zip": "ZIP",
+  "video/mp4": "MP4",
+  "application/mp4": "MP4",
+};
+
+const EXTENSION_BADGE_ALIASES: Record<string, string> = {
+  MARKDOWN: "MD",
+  JPEG: "JPG",
+};
+
+/**
+ * Returns a short (up to 4-character) badge code for file type icons so
+ * long extensions (e.g. ".markdown") or category names (e.g. "Image" -> "IMA")
+ * never overflow or mislabel the badge.
+ */
+export function getFileBadgeText(
+  mimeType: string,
+  filename?: string
+): string {
+  const normalizedMime = mimeType.split(";")[0].trim().toLowerCase();
+  if (MIME_TYPE_BADGES[normalizedMime]) {
+    return MIME_TYPE_BADGES[normalizedMime];
+  }
+
+  if (filename) {
+    const ext = getFileExtension(filename);
+    if (ext) {
+      const mapped = EXTENSION_BADGE_ALIASES[ext] ?? ext;
+      return mapped.length <= 4 ? mapped : mapped.slice(0, 3);
+    }
+  }
+
+  return getFileTypeStyle(mimeType, filename).label.slice(0, 3).toUpperCase();
 }
 
 export function getFileTypeStyle(
@@ -161,6 +223,13 @@ export function getFileTypeStyle(
         badgeText: "text-[#2B2644]",
         badgeBorder: "border-[#DDD6FE]",
         label: "Image",
+      };
+    case "video":
+      return {
+        badgeBg: "bg-[#EEF2FF]",
+        badgeText: "text-[#4F46E5]",
+        badgeBorder: "border-[#C7D2FE]",
+        label: "Video",
       };
     case "powerpoint":
       return {

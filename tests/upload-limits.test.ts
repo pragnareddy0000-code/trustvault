@@ -9,6 +9,7 @@ import {
   isInlineSafeMimeType,
   validateMimeAndMagicBytes,
 } from "@/lib/upload/types";
+import { getFileBadgeText } from "@/lib/utils/format";
 
 describe("Upload size and MIME limits", () => {
   it("accepts payloads within the byte limit and computes SHA-256", async () => {
@@ -112,6 +113,26 @@ describe("Upload size and MIME limits", () => {
         "data.json"
       )
     ).toBe("application/json");
+
+    // MP4 video (ISO BMFF ftyp box)
+    const mp4Header = Buffer.from([
+      0x00, 0x00, 0x00, 0x18,
+      0x66, 0x74, 0x79, 0x70, // ftyp
+      0x69, 0x73, 0x6f, 0x6d, // isom
+    ]);
+    expect(validateMimeAndMagicBytes("video/mp4", mp4Header, "clip.mp4")).toBe(
+      "video/mp4"
+    );
+    expect(
+      validateMimeAndMagicBytes("application/mp4", mp4Header, "clip.mp4")
+    ).toBe("video/mp4");
+    expect(
+      validateMimeAndMagicBytes(
+        "application/octet-stream",
+        mp4Header,
+        "clip.mp4"
+      )
+    ).toBe("video/mp4");
   });
 
   it("rejects disguised executables/HTML/SVG with 415 UnsupportedMediaTypeError", () => {
@@ -129,6 +150,14 @@ describe("Upload size and MIME limits", () => {
         Buffer.from("MZ\x90\x00not-a-pdf")
       )
     ).toThrow(UnsupportedMediaTypeError);
+
+    expect(() =>
+      validateMimeAndMagicBytes(
+        "video/mp4",
+        Buffer.from("<html>not-an-mp4</html>"),
+        "fake.mp4"
+      )
+    ).toThrow(UnsupportedMediaTypeError);
   });
 
   it("only marks safe types for inline viewing", () => {
@@ -137,8 +166,23 @@ describe("Upload size and MIME limits", () => {
     expect(isInlineSafeMimeType("image/jpeg")).toBe(true);
     expect(isInlineSafeMimeType("text/plain")).toBe(true);
     expect(isInlineSafeMimeType("text/markdown")).toBe(true);
+    expect(isInlineSafeMimeType("video/mp4")).toBe(true);
     expect(isInlineSafeMimeType("application/zip")).toBe(false);
     expect(isInlineSafeMimeType("text/html")).toBe(false);
+  });
+
+  it("produces compact file badge labels without overflowing or truncating category names", () => {
+    expect(getFileBadgeText("text/markdown", "plan.md.markdown")).toBe("MD");
+    expect(getFileBadgeText("application/octet-stream", "plan.md.markdown")).toBe("MD");
+    expect(getFileBadgeText("image/png", "Murali LLR.png")).toBe("PNG");
+    expect(getFileBadgeText("image/jpeg", "IMG-20261211-WA0020.jpg")).toBe("JPG");
+    expect(getFileBadgeText("video/mp4", "demo.mp4")).toBe("MP4");
+    expect(
+      getFileBadgeText(
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "report.docx"
+      )
+    ).toBe("DOCX");
   });
 });
 

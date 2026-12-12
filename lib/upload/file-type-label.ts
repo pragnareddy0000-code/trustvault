@@ -16,6 +16,7 @@ const MIME_TYPE_LABELS: Record<string, string> = {
   "application/json": "JSON File (.json)",
   "text/markdown": "Markdown Document (.md)",
   "application/zip": "ZIP Archive (.zip)",
+  "video/mp4": "MP4 Video (.mp4)",
 };
 
 export function formatFileTypeLabel(

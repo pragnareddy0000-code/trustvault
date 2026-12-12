@@ -33,6 +33,7 @@ const NATIVE_VIEW_LINK_MIMES = new Set([
   "text/markdown",
   "text/csv",
   "application/json",
+  "video/mp4",
 ]);
 
 export default function DocumentDetailPage() {

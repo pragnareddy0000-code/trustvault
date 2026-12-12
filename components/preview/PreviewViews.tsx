@@ -48,10 +48,12 @@ export function NativeInlinePreview({
   isViewOnce: boolean;
   onExpired?: () => void;
 }) {
+  const isVideo = mimeType.startsWith("video/");
+  const shouldFetchBlob = isViewOnce || isVideo;
   const [blobSrc, setBlobSrc] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const onExpiredRef = useRef(onExpired);
-  const inFlightPostRef = useRef<{ key: string; promise: Promise<Blob> } | null>(
+  const inFlightFetchRef = useRef<{ key: string; promise: Promise<Blob> } | null>(
     null
   );
 
@@ -60,14 +62,15 @@ export function NativeInlinePreview({
   }, [onExpired]);
 
   useEffect(() => {
-    if (!isViewOnce) return;
+    if (!shouldFetchBlob) return;
 
     let cancelled = false;
     let objectUrl: string | null = null;
-    const fetchKey = `${documentId}:${mimeType}:post`;
-    if (!inFlightPostRef.current || inFlightPostRef.current.key !== fetchKey) {
+    const method = isViewOnce ? "POST" : "GET";
+    const fetchKey = `${documentId}:${mimeType}:${method}`;
+    if (!inFlightFetchRef.current || inFlightFetchRef.current.key !== fetchKey) {
       const promise = fetch(`/api/documents/${documentId}/view`, {
-        method: "POST",
+        method,
         credentials: "include",
         cache: "no-store",
       }).then(async (res) => {
@@ -79,10 +82,10 @@ export function NativeInlinePreview({
         if (!res.ok) throw new Error("Failed to load preview");
         return res.blob();
       });
-      inFlightPostRef.current = { key: fetchKey, promise };
+      inFlightFetchRef.current = { key: fetchKey, promise };
     }
 
-    inFlightPostRef.current.promise
+    inFlightFetchRef.current.promise
       .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
@@ -103,9 +106,9 @@ export function NativeInlinePreview({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [documentId, isViewOnce, mimeType]);
+  }, [documentId, isViewOnce, mimeType, shouldFetchBlob]);
 
-  const src = isViewOnce ? blobSrc : `/api/documents/${documentId}/view`;
+  const src = shouldFetchBlob ? blobSrc : `/api/documents/${documentId}/view`;
 
   return (
     <div className="tv-card overflow-hidden">
@@ -126,6 +129,21 @@ export function NativeInlinePreview({
             onError={() => onExpiredRef.current?.()}
             className="max-h-[600px] rounded object-contain"
           />
+        </div>
+      ) : isVideo ? (
+        <div className="flex justify-center bg-[#111111] p-4">
+          <video
+            src={src}
+            controls
+            playsInline
+            preload="metadata"
+            controlsList="nodownload"
+            onContextMenu={(e) => e.preventDefault()}
+            onError={() => onExpiredRef.current?.()}
+            className="max-h-[600px] w-full max-w-4xl rounded bg-black"
+          >
+            Your browser does not support inline video playback.
+          </video>
         </div>
       ) : mimeType === "application/pdf" ? (
         <iframe

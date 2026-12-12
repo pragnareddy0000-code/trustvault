@@ -8,6 +8,7 @@ export const INLINE_SAFE_MIME_TYPES = new Set<string>([
   "text/markdown",
   "text/csv",
   "application/json",
+  "video/mp4",
 ]);
 
 export const CLIENT_RENDERED_OFFICE_MIME_TYPES = new Set<string>([
@@ -41,6 +42,7 @@ export const ALLOWED_UPLOAD_MIME_TYPES = new Set<string>([
   "application/json",
   "text/markdown",
   "application/zip",
+  "video/mp4",
 ]);
 
 const MIME_ALIASES: Record<string, string> = {
@@ -50,6 +52,7 @@ const MIME_ALIASES: Record<string, string> = {
   "text/json": "application/json",
   "application/x-zip-compressed": "application/zip",
   "application/x-zip": "application/zip",
+  "application/mp4": "video/mp4",
 };
 
 const EXTENSION_TO_MIME: Record<string, string> = {
@@ -72,6 +75,7 @@ const EXTENSION_TO_MIME: Record<string, string> = {
   ".md": "text/markdown",
   ".markdown": "text/markdown",
   ".zip": "application/zip",
+  ".mp4": "video/mp4",
 };
 
 const OLE2_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
@@ -85,6 +89,15 @@ export function isInlineSafeMimeType(mimeType: string): boolean {
 function hasMagicBytes(buf: Buffer, signature: number[]): boolean {
   if (buf.length < signature.length) return false;
   return signature.every((byte, idx) => buf[idx] === byte);
+}
+
+function hasMp4FtypSignature(buf: Buffer): boolean {
+  if (buf.length < 12) return false;
+  const boxSize = buf.readUInt32BE(0);
+  if (boxSize < 12) return false;
+  if (buf.subarray(4, 8).toString("ascii") !== "ftyp") return false;
+  const majorBrand = buf.subarray(8, 12).toString("ascii");
+  return majorBrand !== "qt  ";
 }
 
 function isLikelyPlainText(buf: Buffer): boolean {
@@ -184,6 +197,10 @@ export function validateMimeAndMagicBytes(
       !hasMagicBytes(buffer, ZIP_EMPTY_MAGIC)
     ) {
       throw new UnsupportedMediaTypeError("Invalid archive file signature");
+    }
+  } else if (normalized === "video/mp4") {
+    if (!hasMp4FtypSignature(buffer)) {
+      throw new UnsupportedMediaTypeError("Invalid MP4 video file signature");
     }
   } else if (
     normalized === "text/plain" ||

@@ -33,9 +33,10 @@ const ACCEPTED_EXTENSIONS = new Set([
   ".md",
   ".markdown",
   ".zip",
+  ".mp4",
 ]);
 
-const ACCEPTED_INPUT = Array.from(ACCEPTED_EXTENSIONS).join(",");
+const ACCEPTED_INPUT = [...ACCEPTED_EXTENSIONS, "video/mp4"].join(",");
 const MAX_BYTES = 4 * 1024 * 1024;
 
 interface FileUploadDialogProps {
@@ -295,8 +296,8 @@ function FileUploadDialogContent({
           </FileUpload>
 
           <p className="text-[11px] leading-relaxed text-[#98A2B3]">
-            Supported formats: PDF, PNG, JPEG, DOC/DOCX, XLS/XLSX, PPT/PPTX,
-            TXT, CSV, JSON, MD, ZIP. Maximum file size: 4 MB.
+            Supported formats: PDF, PNG, JPEG, MP4, DOC/DOCX, XLS/XLSX,
+            PPT/PPTX, TXT, CSV, JSON, MD, ZIP. Maximum file size: 4 MB.
           </p>
 
           {error && (

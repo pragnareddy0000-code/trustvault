@@ -129,4 +129,43 @@ describe("Live event bus & SSE endpoint", () => {
     controller.abort();
     await reader.cancel().catch(() => {});
   });
+
+  it("emits a rotate event and closes the SSE stream before Vercel's 300s timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      authState.user = {
+        id: "rotate-user-1",
+        email: "rotate@example.com",
+        name: "Rotate User",
+        role: "user",
+        sessionId: null,
+      };
+
+      const controller = new AbortController();
+      const req = new NextRequest("http://localhost:3000/api/realtime/events", {
+        signal: controller.signal,
+      });
+      const res = await getLiveEvents(req);
+      expect(res.status).toBe(200);
+
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+
+      const first = await reader.read();
+      expect(decoder.decode(first.value)).toContain(": connected");
+
+      await vi.advanceTimersByTimeAsync(240_000);
+
+      let collected = "";
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        collected += decoder.decode(chunk.value);
+      }
+
+      expect(collected).toContain("event: rotate");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
